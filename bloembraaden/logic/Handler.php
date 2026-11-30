@@ -118,7 +118,7 @@ class Handler extends BaseLogic
             if (true === isset($post_data->template_name)) {
                 // as of 0.5.5 load templates by id (from cache) with fallback to the old ways
                 if (true === isset($post_data->template_id)) {
-                    $template_id = (int) $post_data->template_id;
+                    $template_id = (int)$post_data->template_id;
                     if (ADMIN && ($row = db()->fetchTemplateRow($template_id, Setup::$instance_id))) {
                         $temp = new Template($row);
                         if (false === $temp->checkIfPublished()) {
@@ -843,8 +843,8 @@ class Handler extends BaseLogic
                             if (true === isset($post_data->nickname)) $data['nickname'] = $post_data->nickname;
                             if (true === isset($post_data->email)) {
                                 if (true === isset($post_data->password_challenge)
-                                    && true === $user->checkPassword((string) $post_data->password_challenge)
-                                ){
+                                    && true === $user->checkPassword((string)$post_data->password_challenge)
+                                ) {
                                     $data['email'] = $post_data->email;
                                 }
                             }
@@ -1177,7 +1177,7 @@ class Handler extends BaseLogic
                             }
                             foreach ($info as $column_name => $ids) {
                                 $type = new Type(substr($column_name, 0, -3)); // remove _id to get type name
-                                $element_rows = db()->fetchElementColumnsWhereIn(array('title', 'slug', 'name'),$type, $column_name, array_keys($ids));
+                                $element_rows = db()->fetchElementColumnsWhereIn(array('title', 'slug', 'name'), $type, $column_name, array_keys($ids));
                                 foreach ($element_rows as $index => $element_row) {
                                     $info[$column_name][$element_row->id] = $element_row;
                                 }
@@ -1746,15 +1746,26 @@ class Handler extends BaseLogic
     {
         $slug = $this->resolver->getPath();
         $variant_page = $this->resolver->getVariantPage();
-        if (false === ADMIN && true === isset($_SERVER['HTTP_X_CACHE_TIMESTAMP'])) {
-            $check_timestamp = (int)$_SERVER['HTTP_X_CACHE_TIMESTAMP'];
+        if (false === ADMIN && true === isset($_SERVER['HTTP_IF_MODIFIED_SINCE'])) {
+            // peat.js sends a unix timestamp (seconds from x_cache_timestamp or x_serve_timestamp),
+            // the browser sends an http date (from the Last-Modified header)
+            $if_modified_since = trim((string)$_SERVER['HTTP_IF_MODIFIED_SINCE']);
+            if (true === ctype_digit($if_modified_since)) {
+                $check_timestamp = (int)$if_modified_since;
+            } else {
+                $check_timestamp = (int)strtotime($if_modified_since); // false (unparseable) becomes 0: never ok
+            }
             // check if it’s ok, then just return ok immediately
             if (true === db()->cachex($slug, $check_timestamp)) {
-                if ($variant_page > 1) $slug = "$slug/variant_page$variant_page";
-                $response = sprintf('{"__ref":"%s","x_cache_timestamp_ok":true}', rawurlencode($slug));
-                header('Content-Type: application/json');
-                header('Content-Length: ' . strlen($response));
-                echo $response;
+                if (true === Help::$OUTPUT_JSON) {
+                    if ($variant_page > 1) $slug = "$slug/variant_page$variant_page";
+                    $response = sprintf('{"__ref":"%s","x_cache_timestamp_ok":true}', rawurlencode($slug));
+                    header('Content-Type: application/json');
+                    header('Content-Length: ' . strlen($response));
+                    echo $response;
+                } else {
+                    http_response_code(304);
+                }
                 die();
             }
         }
@@ -1859,14 +1870,15 @@ class Handler extends BaseLogic
             $out = $element->cacheOutputObject(true);
             unset($element);
         }
+        $revision = strtotime((string)($element_row->date_updated ?? $element_row->date_created ?? 0));
         unset($element_row);
-//        $o = $out->slugs->{$out->__ref};
-//        var_dump($o->path, $o->type_name);
-//        die(' kwkkwkkwk');
         $instance = Help::$session->getInstance();
+        $published = strtotime($instance->getSetting('date_updated'));
+        $setup_now = Setup::getNow();
         // @since 0.7.9 load the properties in the out object as well
         $out->__query_properties__ = $this->resolver->getProperties();
-        $out->template_published = strtotime($instance->getSetting('date_updated'));
+        $out->template_published = $published;
+        $out->x_serve_timestamp = $setup_now;
         $out->is_admin = ADMIN;
         $out = $this->resolver->cleanOutboundProperties($out);
         // output
@@ -1927,7 +1939,7 @@ class Handler extends BaseLogic
             // render server values for the site to be picked up by javascript client
             $temp->renderGlobalsOnce(array(
                 'version' => Setup::$VERSION,
-                'version_timestamp' => strtotime($instance->getSetting('date_published', '')),
+                'version_timestamp' => $published,
                 'nonce' => $out->nonce,
                 'decimal_separator' => Setup::$DECIMAL_SEPARATOR,
                 'radix' => Setup::$RADIX,
@@ -1966,6 +1978,8 @@ class Handler extends BaseLogic
                 header('Content-Type: text/html');
                 header('Content-Encoding: gzip');
                 header('Content-Length: ' . strlen($response));
+                header('Cache-Control: no-cache, must-revalidate', true);
+                header('Last-Modified: ' . gmdate('D, d M Y H:i:s', max($revision, $published) ?: $setup_now) . ' GMT', true);
                 echo $response;
             }
         }
@@ -2431,7 +2445,7 @@ class Handler extends BaseLogic
      */
     public function after_posting(\stdClass $out, \stdClass $post_data): \stdClass
     {
-        $safeUrl = function(string $url) {
+        $safeUrl = function (string $url) {
             // only local redirects are allowed
             if (true === str_starts_with($url, 'https://')) {
                 $url = substr($url, 8);

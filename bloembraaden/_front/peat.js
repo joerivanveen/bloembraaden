@@ -1465,7 +1465,8 @@ PEATCMS_ajax.prototype.ajax = function (url, data, callback, method, headers) {
     xhr.open(method, url, true);
     // @since 0.8.2 see if it’s in the cache
     if (this.slugs.hasOwnProperty(slug)) {
-        xhr.setRequestHeader('X-Cache-Timestamp', this.slugs[slug].timestamp);
+        //xhr.setRequestHeader('X-Cache-Timestamp', this.slugs[slug].timestamp);
+        xhr.setRequestHeader('If-Modified-Since', this.slugs[slug].timestamp);
     }
     // set optional headers @since 0.6.0
     if (headers) {
@@ -1490,7 +1491,10 @@ PEATCMS_ajax.prototype.cache = function (el) {
     if (el.hasOwnProperty('state') && (path = el.state.path)) {
         if (path.indexOf('__') !== 0) { // cache the element (‘__’ elements are dynamic and should not be cached)
             if (path.charAt(0) !== '/') path = '/' + path; // slugs are cached with leading / (forward slash) (because of url in ajax also has it)
-            this.slugs[path] = {el: el, timestamp: el.state.x_cache_timestamp || Date.now()};
+            this.slugs[path] = {
+                el: el,
+                timestamp: el.state.x_cache_timestamp || el.state.x_serve_timestap || Math.floor(Date.now() / 1000)
+            };
             if (VERBOSE) console.log(`...cached as ${path}`);
         }
     }

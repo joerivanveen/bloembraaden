@@ -3560,4 +3560,9 @@ BEGIN;
 ALTER TABLE "public"."_cache"
     ADD COLUMN IF NOT EXISTS "visited" Timestamp With Time Zone DEFAULT now() NOT NULL;
 
+-- cache rows to be refreshed by the old cache job
+ALTER TABLE "public"."_cache"
+    ADD COLUMN IF NOT EXISTS "due" Boolean DEFAULT FALSE NOT NULL;
+CREATE INDEX IF NOT EXISTS "index__cache_due" ON "public"."_cache" USING btree ("since") WHERE "due";
+
 COMMIT;

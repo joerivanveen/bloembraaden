@@ -4594,7 +4594,7 @@ class DB extends Base
         $json = json_encode($row);
         // @since 0.32.1 when the row did not change, only update since, so the (large) json is not written again
         $statement = $this->conn->prepare('
-            UPDATE _cache SET since = NOW()
+            UPDATE _cache SET since = NOW(), due = FALSE
             WHERE instance_id = :instance_id AND slug = :slug AND variant_page = :variant_page
             AND type_name = :type_name AND id = :id AND row_as_json = :row_as_json;
         ');
@@ -4615,7 +4615,7 @@ class DB extends Base
         // @since 0.32.0 update the existing row, only insert when it is not there yet
         // @since 0.32.1 the paging (variant_page_json) is left alone, it is updated separately when it changed
         $statement = $this->conn->prepare('
-            UPDATE _cache SET row_as_json = :row_as_json, type_name = :type_name, id = :id, since = NOW()
+            UPDATE _cache SET row_as_json = :row_as_json, type_name = :type_name, id = :id, since = NOW(), due = FALSE
             WHERE instance_id = :instance_id AND slug = :slug AND variant_page = :variant_page;
         ');
         $statement->bindValue(':row_as_json', $json);
@@ -4885,7 +4885,7 @@ class DB extends Base
     }
 
     /**
-     * Make the cache of the slugs due for the old cache job (Job.php interval 1), rows already due keep their place
+     * Make the cache of the slugs due for the old cache job (Job.php interval 1)
      * @param array $slugs for the current instance
      * @return void
      * @since 0.32.1
@@ -4893,11 +4893,10 @@ class DB extends Base
     private function makeCacheDue(array $slugs): void
     {
         $slugs = array_values(array_unique($slugs));
-        $minutes = self::MINUTES_CACHE_REFRESH + 1;
         $placeholders = implode(',', array_fill(0, count($slugs), '?'));
         $statement = $this->conn->prepare("
-            UPDATE _cache SET since = NOW() - interval '$minutes minutes'
-            WHERE instance_id = ? AND slug IN ($placeholders) AND since > NOW() - interval '$minutes minutes';
+            UPDATE _cache SET due = TRUE
+            WHERE instance_id = ? AND slug IN ($placeholders) AND NOT due;
         ");
         $statement->execute(array_merge(array(Setup::$instance_id), $slugs));
         $statement = null;
@@ -4946,11 +4945,10 @@ class DB extends Base
         $statement = $this->conn->prepare("DELETE FROM _cache WHERE instance_id = ? AND type_name = 'search';");
         $statement->execute(array($instance_id));
         $deleted = $statement->rowCount();
-        // @since 0.32.1 move since back so the old cache job picks them up, rows that are already due keep their place
-        $minutes = self::MINUTES_CACHE_REFRESH + 1;
+        // @since 0.32.2 flag them due so the old cache job picks them up, since is left alone
         $statement = $this->conn->prepare("
-            UPDATE _cache SET since = NOW() - interval '$minutes minutes'
-            WHERE instance_id = :instance_id AND slug LIKE '%/%' AND since > NOW() - interval '$minutes minutes';
+            UPDATE _cache SET due = TRUE
+            WHERE instance_id = :instance_id AND slug LIKE '%/%' AND NOT due;
         ");
         $statement->bindValue(':instance_id', $instance_id);
         $statement->execute();
@@ -5050,9 +5048,10 @@ class DB extends Base
     {
         // @since 0.32.0 search pages are refreshed when visited (see cached()), not periodically
         // @since 0.32.1 one row per slug, the variant pages are cached by the same warmup
+        // @since 0.32.2 rows flagged due (their relations changed) first, then the old ones
         $statement = $this->conn->prepare("SELECT slug, instance_id, MIN(since) AS since FROM _cache
-            WHERE since < NOW() - interval '$interval minutes' AND (type_name IS NULL OR type_name <> 'search')
-            GROUP BY instance_id, slug ORDER BY MIN(since) LIMIT $limit;");
+            WHERE (due OR since < NOW() - interval '$interval minutes') AND (type_name IS NULL OR type_name <> 'search')
+            GROUP BY instance_id, slug ORDER BY BOOL_OR(due) DESC, MIN(since) LIMIT $limit;");
         $statement->execute();
         if ($statement->rowCount() > 0) {
             $rows = $statement->fetchAll(5);
@@ -5073,7 +5072,7 @@ class DB extends Base
     public function jobOldCacheBacklog(int $interval): \stdClass
     {
         $statement = $this->conn->prepare("SELECT COUNT(DISTINCT (instance_id, slug)) AS due, MIN(since) AS oldest FROM _cache
-            WHERE since < NOW() - interval '$interval minutes' AND (type_name IS NULL OR type_name <> 'search');");
+            WHERE (due OR since < NOW() - interval '$interval minutes') AND (type_name IS NULL OR type_name <> 'search');");
         $statement->execute();
         $row = $statement->fetch(5);
         $statement = null;
