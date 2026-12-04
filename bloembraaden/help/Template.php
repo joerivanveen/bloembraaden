@@ -505,18 +505,25 @@ class Template extends BaseLogic
         foreach ($check_if as $tag_name => $output_object) {
             // @since 0.4.12: simple elements can show / hide parts of the template
             while (false !== ($str_pos = strpos($html, "{{{$tag_name}:"))) {
+                $tag_start = $str_pos;
+                $content = false;
                 // @since 0.7.9 you can use ‘equal to’ operator ‘==’
                 if (strpos($html, "{{{$tag_name}:==") === $str_pos) {
                     $str_pos = $str_pos + strlen($tag_name) + 5;
-                    $equals = strtolower(substr($html, $str_pos, strpos($html, ':', $str_pos) - $str_pos));
-                    $is_false = (false === isset($output->{$tag_name}) || strtolower((string)$output->{$tag_name}) !== $equals);
-                    $str_pos = $str_pos + strlen($equals) + 1;
+                    $equals_end = strpos($html, ':', $str_pos);
+                    // the value to compare must be plain, when the closing colon is missing it would swallow template html
+                    if (false !== $equals_end
+                        && 0 === preg_match('/[{}<>]/', ($equals = substr($html, $str_pos, $equals_end - $str_pos)))
+                    ) {
+                        $is_false = (false === isset($output->{$tag_name}) || strtolower((string)$output->{$tag_name}) !== strtolower($equals));
+                        $content_start = $equals_end + 1;
+                        $content = $this->getIfsContent($html, $content_start);
+                    }
                 } else {
-                    $str_pos = $str_pos + strlen($tag_name) + 3;
                     $is_false = (!$output_object || 'false' === $output_object);
-                    $equals = null;
+                    $content_start = $str_pos + strlen($tag_name) + 3;
+                    $content = $this->getIfsContent($html, $content_start);
                 }
-                $content = $this->getIfsContent($html, $str_pos);
                 if (false === $content) {
                     $html = str_replace(
                         "{{{$tag_name}:",
@@ -529,11 +536,8 @@ class Template extends BaseLogic
                     continue;
                 }
                 $parts = $this->splitNot($content); // the content can be divided in true and false part using :not:
-                if (true === isset($equals)) {
-                    $str_to_replace = "{{{$tag_name}:==$equals:$content}}";
-                } else {
-                    $str_to_replace = "{{{$tag_name}:$content}}";
-                }
+                // take the exact original string, so the replacement always succeeds and the loop progresses
+                $str_to_replace = substr($html, $tag_start, $content_start + strlen($content) + 2 - $tag_start);
                 if ($is_false) {
                     if (count($parts) > 1) { // display the 'false' part
                         $html = str_replace($str_to_replace, $parts[1], $html);

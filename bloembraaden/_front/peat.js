@@ -1746,7 +1746,7 @@ PEATCMS_template.prototype.renderOutput = function (out, template) {
         // vars used for | method_name calling
         start, end, function_name, function_peat,
         // vars used by : template show / hide
-        content, parts, equals, is_false, str_to_replace;
+        content, parts, equals, is_false, str_to_replace, tag_start;
     // process out object
     if (out.hasOwnProperty('__ref')) {
         out = unpack_temp(out);
@@ -1870,29 +1870,30 @@ PEATCMS_template.prototype.renderOutput = function (out, template) {
         tag_name = obj.tag_name;
         output_object = obj.output_object;
         // @since 0.4.12: simple elements can show / hide parts of the template
-        while ((start = html.indexOf(`{{${tag_name}:`)) !== -1) {
+        while ((tag_start = html.indexOf(`{{${tag_name}:`)) !== -1) {
+            content = false;
             // @since 0.7.9 you can use ‘equal to’ operator ‘==’
-            equals = null;
-            if (html.indexOf(`{{${tag_name}:==`) !== -1) {
-                start += 5 + tag_name.length;
-                equals = html.substring(start, html.indexOf(':', start)).toLowerCase();
-                is_false = (false === out.hasOwnProperty(tag_name) || String(out[tag_name]).toLowerCase() !== equals);
-                start += equals.length + 1;
+            if (html.indexOf(`{{${tag_name}:==`, tag_start) === tag_start) {
+                start = tag_start + 5 + tag_name.length;
+                end = html.indexOf(':', start);
+                // the value to compare must be plain, when the closing colon is missing it would swallow template html
+                if (-1 !== end && false === /[{}<>]/.test(equals = html.substring(start, end))) {
+                    is_false = (false === out.hasOwnProperty(tag_name) || String(out[tag_name]).toLowerCase() !== equals.toLowerCase());
+                    start = end + 1;
+                    content = this.getIfsContent(html, start);
+                }
             } else {
-                start += 3 + tag_name.length;
+                start = tag_start + 3 + tag_name.length;
                 is_false = !output_object;
+                content = this.getIfsContent(html, start);
             }
-            content = this.getIfsContent(html, start);
             if (false === content) {
                 html = PEATCMS.replace(`{{${tag_name}:`, `<span class="warn">If-error near ${tag_name}</span>`, html);
                 continue;
             }
             parts = this.splitNot(content); // the content can be divided in true and false part using :not:
-            if (null === equals) {
-                str_to_replace = `{{${tag_name}:${content}}}`;
-            } else {
-                str_to_replace = `{{${tag_name}:==${equals}:${content}}}`;
-            }
+            // take the exact original string, so the replacement always succeeds and the loop progresses
+            str_to_replace = html.substring(tag_start, start + content.length + 2);
             if (is_false) {
                 if (parts.length > 1) { // display the 'false' part
                     html = PEATCMS.replace(str_to_replace, parts[1], html);
