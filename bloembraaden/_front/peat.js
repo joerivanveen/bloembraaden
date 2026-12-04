@@ -1493,7 +1493,7 @@ PEATCMS_ajax.prototype.cache = function (el) {
             if (path.charAt(0) !== '/') path = '/' + path; // slugs are cached with leading / (forward slash) (because of url in ajax also has it)
             this.slugs[path] = {
                 el: el,
-                timestamp: el.state.x_cache_timestamp || el.state.x_serve_timestap || Math.floor(Date.now() / 1000)
+                timestamp: el.state.x_cache_timestamp || el.state.x_serve_timestamp || Math.floor(Date.now() / 1000)
             };
             if (VERBOSE) console.log(`...cached as ${path}`);
         }
