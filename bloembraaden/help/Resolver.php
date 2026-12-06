@@ -69,7 +69,8 @@ class Resolver extends BaseLogic
                 } elseif ('llms.txt' === $value) {
                     $presentation_instance = Setup::$PRESENTATION_INSTANCE;
                     if (file_exists(CORE . "../htdocs/_site/$presentation_instance/llms.txt")) {
-                        header("Location: /_site/$presentation_instance/llms.txt", TRUE, 307);
+                        header('Content-Type: text/plain; charset=utf-8');
+                        header("X-Accel-Redirect: /_site/$presentation_instance/llms.txt");
                         die();
                     } else {
                         die(sprintf(__('%s is not found.', 'peatcms'), 'llms.txt'));
