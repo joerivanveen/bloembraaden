@@ -188,6 +188,7 @@ Address.prototype.enhanceWrapper = function () {
     // switch dormant state of button
     button.classList.remove('hidden');
     button.classList.add('active');
+    button.type = 'button'; // prevent submitting the form when clicked
     // construct a modal where addresses can be chosen
     button.addEventListener('click', function () {
         function popup(template, out) {
@@ -203,6 +204,9 @@ Address.prototype.enhanceWrapper = function () {
             PEAT.currentSlugs(pop);
             document.body.appendChild(pop);
             PEATCMS.inertExcept(true, pop);
+            // move focus into the popup, otherwise it falls back to the (now inert) page
+            const first = pop.querySelector('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+            if (first) first.focus();
             // release the page when the popup is removed, however that happens
             new MutationObserver(function (mutations, observer) {
                 if (pop.isConnected) return PEATCMS.inertExcept(true, pop); // keep elements added to body later inert too
@@ -212,7 +216,7 @@ Address.prototype.enhanceWrapper = function () {
                 if (button.isConnected) {
                     button.focus();
                 } else {
-                    const first = document.body.querySelector('a, button, input, select, textarea');
+                    const first = document.body.querySelector('a[href], button, input, select, textarea');
                     if (first) first.focus();
                 }
             }).observe(document.body, {childList: true});
