@@ -202,6 +202,20 @@ Address.prototype.enhanceWrapper = function () {
             PEAT.ajaxifyDOMElements(pop);
             PEAT.currentSlugs(pop);
             document.body.appendChild(pop);
+            PEATCMS.inertExcept(true, pop);
+            // release the page when the popup is removed, however that happens
+            new MutationObserver(function (mutations, observer) {
+                if (pop.isConnected) return PEATCMS.inertExcept(true, pop); // keep elements added to body later inert too
+                observer.disconnect();
+                if (document.getElementById('popup')) return; // replaced by a fresh popup, which handles inert itself
+                for (const child of document.body.children) child.inert = false;
+                if (button.isConnected) {
+                    button.focus();
+                } else {
+                    const first = document.body.querySelector('a, button, input, select, textarea');
+                    if (first) first.focus();
+                }
+            }).observe(document.body, {childList: true});
             pop.dispatchEvent(new CustomEvent('peatcms.progressive_ready', {
                 bubbles: true,
                 detail: {
@@ -3686,7 +3700,10 @@ PEATCMS_navigator.prototype.refresh = function (path) {
 PEATCMS_navigator.prototype.rememberScrollingPosition = function () {
     const identifier = this.uniqid;
     if (identifier) {
-        sessionStorage.setItem(`scroll:${identifier}`, JSON.stringify({scrollY: window.scrollY, scrollX: window.scrollX}));
+        sessionStorage.setItem(`scroll:${identifier}`, JSON.stringify({
+            scrollY: window.scrollY,
+            scrollX: window.scrollX
+        }));
     }
 }
 
@@ -4358,6 +4375,19 @@ PEATCMS.isVisible = function (element, part) {
     const top = PEATCMS.getBoundingClientTop(element);
     return top + (h * (1 - part)) > 0 && top < window.innerHeight - (h * part);
     // todo: what if another element is (partly) blocking this element...
+}
+
+/**
+ * Makes everything outside the element (in)ert, walks up from the menu and toggles all siblings at each level
+ * Also called after navigation, because elements that replace inert ones are not inert themselves
+ */
+PEATCMS.inertExcept = function (on, element) {
+    if (!element) return;
+    for (let el = element; el.parentNode && el !== document.body; el = el.parentNode) {
+        for (const sibling of el.parentNode.children) {
+            if (sibling !== el) sibling.inert = on;
+        }
+    }
 }
 
 PEATCMS.prototype.prompt = function (question, success, cancel, hide_text) {
