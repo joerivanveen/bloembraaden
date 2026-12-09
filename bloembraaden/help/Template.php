@@ -817,14 +817,6 @@ class Template extends BaseLogic
             echo '</head>';
             // replace the end of the head tag with these scripts / links
             $html = str_replace('</head>', ob_get_clean(), $html);
-            // insert our tag
-            $html = "<!-- 
-    
-Bloembraaden.io, let’s make you a stunning website
-
--->
- 
-$html";
         }
         $template['__html__'] = $html;
 
