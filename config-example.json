@@ -26,12 +26,6 @@
       "api_url": "https://api.postmarkapp.com/"
     }
   },
-  "integrations": {
-    "pdfmaker": {
-      "api_key": "your_api_key",
-      "api_url": "https://chrome.browserless.io/pdf"
-    }
-  },
   "search_cache_refresh_minutes": 30,
   "search_cache_max_minutes": 120,
   "filtered_cache_max_minutes": 14400,

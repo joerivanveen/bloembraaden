@@ -1820,7 +1820,6 @@ class DB extends Base
                     'shipping_address_country_iso2',
                     'shipping_address_country_iso3',
                     'shipping_remarks',
-                    'remarks_user', // @deprecated use shipping_remarks
                     'local_pickup',
                     'newsletter_subscribe',
                     'preferred_delivery_day',

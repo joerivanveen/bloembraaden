@@ -238,43 +238,12 @@ switch ($interval) {
                             Help::addError($e);
                             continue;
                         }
-                        // call the browserless people to make a pdf from the html
-                        $curl = curl_init();
-                        if (false === $curl) {
-                            continue; // peatcms can’t mail without curl anyway so might as well just ignore this
-                        }
-                        curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, true);
-                        curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 2);
-                        //curl_setopt($curl, CURLOPT_USERAGENT, 'Bloembraaden/VERSION');
-                        curl_setopt($curl, CURLOPT_URL, Setup::$PDFMAKER->api_url . '?token=' . Setup::$PDFMAKER->api_key);
-                        curl_setopt($curl, CURLOPT_POST, true);
-                        curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-                        curl_setopt($curl, CURLOPT_CONNECTTIMEOUT, 3); // it would hang for 2 minutes even though the answer was already there?
-                        curl_setopt($curl, CURLOPT_HTTPHEADER, array(
-                            'Cache-Control: no-cache',
-                            'Content-Type: application/json; charset=utf-8'
-                        ));
-                        $params = (object)array(
-                            'html' => $html,
-                            'options' => (object)array(
-                                'displayHeaderFooter' => true,
-                                'printBackground' => true,
-                                'format' => 'A4',
-                            ),
-                        );
-                        curl_setopt($curl, CURLOPT_POSTFIELDS, json_encode($params));
-                        $result = curl_exec($curl);
-                        if (false === $result) {
-                            Help::addError(new \Exception(sprintf('Curl error invoice for order %s: ‘%s’', $order_number, curl_error($curl))));
-                            unset($curl);
-                            break; // it’s not working apparently
-                        }
-                        $result = trim($result);
-                        $status_code = curl_getinfo($curl, CURLINFO_HTTP_CODE); //get status code
-                        unset($curl);
-                        if (200 !== $status_code || '%PDF' !== substr($result, 0, 4)) {
-                            Help::addError(new \Exception(sprintf('Pdf error invoice for order %s: ‘%s’', $order_number, substr($result, 0, 300))));
-                            break; // it’s not working apparently
+                        // @since 0.32.2 make the pdf locally with dompdf
+                        try {
+                            $result = Pdf::fromHtml($html, $row->domain);
+                        } catch (\Throwable $e) {
+                            Help::addError(new \Exception(sprintf('Pdf error invoice for order %s: ‘%s’', $order_number, $e->getMessage())));
+                            continue; // without invoice the payment confirmation can’t be sent, try again next time
                         }
                         // save the pdf
                         file_put_contents($filename, $result, LOCK_EX);

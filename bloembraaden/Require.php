@@ -60,6 +60,7 @@ require CORE . 'help/Date.php'; // static class with date functions
 require CORE . 'help/Help.php'; // static class with helper functions
 require CORE . 'help/Setup.php'; // static class with settings and variables
 require CORE . 'help/Mailer.php';
+require CORE . 'help/Pdf.php'; // creates pdf using dompdf, which is only loaded when needed
 require CORE . 'help/Warmup.php';
 require CORE . 'help/Addresses.php';
 require CORE . 'help/Resolver.php';
