@@ -436,7 +436,7 @@ Address.prototype.set = function (values) {
     for (const key in values) {
         const input = document.getElementById(`${key}_${type}`);
         if (input) {
-            input.value = values[key];
+            input.value = PEATCMS.unescape(values[key]);
         }
         if ('address_country_iso2' === key) {
             this.updateClientCountryList({address_country_iso2: values[key]});
@@ -571,9 +571,11 @@ Address.prototype.updateClientOnly = function (fields) {
         // NOTE the fields’ names must be neutral, so remove shipping or billing prefix from the input names in the form
         input_name = input.name.replace('shipping_', '').replace('billing_', '');
         if (fields.hasOwnProperty(input_name)) {
-            if (document.activeElement !== input) input.value = fields[input_name];
+            // the server sends html, the inputs hold text
+            const value = PEATCMS.unescape(fields[input_name]);
+            if (document.activeElement !== input) input.value = value;
             // the server values are the saved values now, also for a focused input that keeps its typed value
-            if ('search' !== input.type) this.saved_fields[input_name] = fields[input_name];
+            if ('search' !== input.type) this.saved_fields[input_name] = value;
         }
     }
     // update the country list in the form
@@ -2189,8 +2191,9 @@ PEATCMS_template.prototype.getChildNodesRecursive = function (node_name, dom_obj
  * @returns string the string stripped of tags and enters
  */
 PEATCMS_template.prototype.peat_clean = function (str) {
-    str = str.toString().replace(/<\/?[^>]+>/gi, ' ');
-    return PEATCMS.replace('"', '&quot;', PEATCMS.replace('\n', ' ', str));
+    str = str.toString().replace(/<\/?[^>]+>/gi, ' ').replace(/[\n\r\t]/g, ' ');
+    // @since 0.32.3 like the server: the value is html already, normalize it without escaping existing entities again
+    return PEATCMS.escape(PEATCMS.unescape(str));
 }
 
 PEATCMS_template.prototype.peat_format_order_number = function (str) {
@@ -3416,7 +3419,7 @@ PEATCMS.prototype.message = function (msg_obj, level) {
         el.classList.add('PEATCMS');
         el.classList.add('message');
         el.classList.add(level);
-        el.textContent = string;
+        el.textContent = PEATCMS.unescape(string); // messages can contain escaped values
         el.setAttribute('data-count', count.toString());
         el.setAttribute('data-from', Date.now().toString())
         el.id = id;
@@ -3910,6 +3913,32 @@ PEATCMS.replace = function (search, replace, str) {
     //     index = str.indexOf(search, index);
     // }
     // return str;
+}
+
+/**
+ * Everything from the server is html, text from visitors is escaped once when it is stored (see Help::escape()).
+ * Use PEATCMS.unescape() wherever a value is used as text (input values, textContent), it returns the plain text.
+ * @since 0.32.3
+ */
+PEATCMS.unescape = function (html) {
+    if ('string' !== typeof html || -1 === html.indexOf('&')) return html;
+    // a textarea parses its content as text, so this decodes entities without creating elements or running scripts
+    const textarea = document.createElement('textarea');
+    textarea.innerHTML = html;
+    return textarea.value;
+}
+
+/**
+ * The counterpart of PEATCMS.unescape(), mirrors Help::escape(), already present entities are not escaped again
+ * @since 0.32.3
+ */
+PEATCMS.escape = function (text) {
+    return String(text)
+        .replace(/&(?!(#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]*);)/gi, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
 }
 
 PEATCMS.numericHashFromString = function (str) {

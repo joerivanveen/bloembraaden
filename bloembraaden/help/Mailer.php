@@ -98,6 +98,12 @@ class Mailer extends Base
 
     public function set(array $fields): array
     {
+        // @since 0.32.3 values from the database are html, the headers are plain text
+        foreach (array('from', 'to', 'to_name', 'reply_to', 'subject') as $index => $key) {
+            if (true === isset($fields[$key]) && true === is_string($fields[$key])) {
+                $fields[$key] = Help::unescape($fields[$key]);
+            }
+        }
         $this->fields = array_merge($this->fields, $fields);
 
         return $this->fields;

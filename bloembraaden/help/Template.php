@@ -1072,7 +1072,9 @@ class Template extends BaseLogic
      */
     private function peat_clean(string $str, ?string $arg = null): string
     {
-        return htmlentities(str_replace(array("\n", "\r", "\t"), ' ', strip_tags(str_replace('><', '> <', $str))));
+        $str = str_replace(array("\n", "\r", "\t"), ' ', strip_tags(str_replace('><', '> <', $str)));
+        // @since 0.32.3 the value is html already, normalize it without escaping existing entities again (&amp;amp;)
+        return Help::escape(Help::unescape($str));
     }
 
     /**

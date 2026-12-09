@@ -451,7 +451,7 @@ class Handler extends BaseLogic
                     $valid = true;
                     // validation process
                     if (isset($post_data->email)) {
-                        if (false === filter_var($post_data->email, FILTER_VALIDATE_EMAIL)) {
+                        if (false === filter_var(Help::unescape($post_data->email), FILTER_VALIDATE_EMAIL)) {
                             $this->addMessage(sprintf(__('%s is not recognized as a valid email address.', 'peatcms'), $post_data->email), 'warn');
                             $valid = false;
                         }
@@ -482,8 +482,8 @@ class Handler extends BaseLogic
                     if (true === $valid) {
                         $session =& Help::$session; // point to this session
                         $peat_type = new Type('comment');
-                        $title = Help::summarize(127, $post_data->title ?? '');
-                        if ('' === $title) $title = Help::summarize(127, $post_data->content);
+                        $title = Help::fitEscaped($post_data->title ?? '', 127);
+                        if ('' === $title) $title = Help::fitEscaped($post_data->content, 127);
                         $referer = $post_data->referer;
                         $slug = Help::slugify("$referer $title");
                         $reply_to_id = $post_data->reply_to_id ?? null;
@@ -570,7 +570,7 @@ class Handler extends BaseLogic
                         } elseif (true === isset($post_data->email, $post_data->shipping_country_id)) {
                             $valid = true;
                             // validation process
-                            if (false === filter_var($post_data->email, FILTER_VALIDATE_EMAIL)) {
+                            if (false === filter_var(Help::unescape($post_data->email), FILTER_VALIDATE_EMAIL)) {
                                 $this->addMessage(sprintf(__('%s is not recognized as a valid email address.', 'peatcms'), $post_data->email), 'warn');
                                 $valid = false;
                             } elseif (null === db()->getCountryById((int)$post_data->shipping_country_id)) {
@@ -897,17 +897,28 @@ class Handler extends BaseLogic
                     $this->checkVat((string)($post_data->country_iso2 ?? ''), (string)($post_data->number ?? ''), $out);
                 } elseif (('update_address' === $action || 'delete_address' === $action)) {
                     if (true === Help::turnstileVerify($instance, $post_data)) {
-                        //$post_data = $this->resolver->escape($post_data);
+                        $post_data = $this->resolver->escape($post_data);
                         if ((null !== ($user = Help::$session->getUser())) && isset($post_data->address_id)) {
                             $address_id = (int)$post_data->address_id;
-                            if ('delete_address' === $action) $post_data->deleted = true;
-                            // clean posted data before updating
-                            unset($post_data->json);
-                            unset($post_data->timestamp);
-                            unset($post_data->csrf_token);
+                            // @since 0.32.3 only the address itself can be updated, not who it belongs to etc.
+                            $update = array_intersect_key((array)$post_data, array_flip(array(
+                                'address_name',
+                                'address_company',
+                                'address_postal_code',
+                                'address_number',
+                                'address_number_addition',
+                                'address_street',
+                                'address_street_addition',
+                                'address_city',
+                                'address_country_name',
+                                'address_country_iso2',
+                                'address_country_iso3',
+                                'address_gender',
+                            )));
+                            if ('delete_address' === $action) $update['deleted'] = true;
                             if (1 === db()->updateColumnsWhere(
                                     '_address',
-                                    (array)$post_data,
+                                    $update,
                                     array('address_id' => $address_id, 'user_id' => $user->getId()) // user_id checks whether the address belongs to the user
                                 )) {
                                 $out = db()->fetchElementRow(new Type('address'), $address_id);
@@ -2001,7 +2012,8 @@ class Handler extends BaseLogic
         if (true === isset($post_data->from_email)
             && strpos(($from_email = $post_data->from_email), '@')
         ) {
-            if (true === isset($post_data->template) && $template_row = db()->getMailTemplate($post_data->template)) {
+            // the posted data is escaped, the template name, recipient and subject are compared / sent as plain text
+            if (true === isset($post_data->template) && $template_row = db()->getMailTemplate(Help::unescape($post_data->template))) {
                 $temp = new Template($template_row);
                 $body = $temp->renderObject($post_data);
             }
@@ -2009,12 +2021,12 @@ class Handler extends BaseLogic
                 $body = Help::export($post_data);
             }
             if (true === isset($post_data->subject)) {
-                $subject = strip_tags($post_data->subject);
+                $subject = strip_tags(Help::unescape($post_data->subject));
             } else {
                 $subject = "Mailed by {$instance->getDomain()}";
             }
             if (true === isset($post_data->to)) {
-                $to = $post_data->to;
+                $to = Help::unescape($post_data->to);
                 $allowed_recipients = array_map('trim', explode(',', $instance->getSetting('mail_form_allowed_to') ?? ''));
                 if (false === in_array($to, $allowed_recipients)) {
                     $this->addError(sprintf('%s not in allow list for this instance.', htmlspecialchars($to)));

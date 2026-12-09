@@ -152,12 +152,13 @@ class Resolver extends BaseLogic
         return isset($this->terms[0]) && Setup::$HOMEPAGE_SLUG === $this->terms[0];
     }
 
+    /**
+     * Converts the text posted by a visitor to html, as everything in the database is html, see Help::escape()
+     * @since 0.32.3 nested values are escaped as well and already present entities are not escaped again
+     */
     public function escape(\stdClass $post_data): \stdClass
     {
-        foreach ($post_data as $key => $value) {
-            if (true === is_string($value)) $post_data->{$key} = htmlspecialchars($value, ENT_QUOTES);
-        }
-        return $post_data;
+        return Help::escapeAll($post_data);
     }
 
     public function getAction(): ?string

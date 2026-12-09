@@ -1845,7 +1845,7 @@ class DB extends Base
                         $value = substr("{$value}NLD", 0, 3);
                         break;
                     default:
-                        $value = mb_substr(trim($value), 0, 127);
+                        $value = Help::fitEscaped((string)$value, 127);
                 }
                 $order_fields[$key] = $value;
             }

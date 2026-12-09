@@ -371,29 +371,30 @@ switch ($interval) {
                     'instructions' => null,
                     'shippable' => false
                 );
-                $myparcel_shipping_name = mb_substr($order_out->shipping_address_name, -40);
+                // @since 0.32.3 the values from the database are html, myparcel gets the plain text
+                $plain = static fn($value): string => Help::unescape((string)$value);
                 /* #TRANSLATORS: default name is the client name on the shipping label when no name is given */
-                if ('' === $myparcel_shipping_name) $myparcel_shipping_name = __('Default name', 'peatcms');
-                $myparcel_billing_name = mb_substr($order_out->billing_address_name, -40);
-                if ('' === $myparcel_billing_name) $myparcel_billing_name = __('Default name', 'peatcms');
+                $myparcel_shipping_name = mb_substr($plain($order_out->shipping_address_name) ?: __('Default name', 'peatcms'), -40);
+                $myparcel_billing_name = mb_substr($plain($order_out->billing_address_name) ?: __('Default name', 'peatcms'), -40);
                 $order_myparcel_json = json_encode((object)array(
                     'external_identifier' => $order_out->order_number_human,
                     'order_date' => $order_out->date_created,
                     'invoice_address' => (object)array(
                         'cc' => $order_out->billing_address_country_iso2,
-                        'street' => mb_substr(implode(' ', array(
-                            $order_out->billing_address_street,
-                            $order_out->billing_address_number,
-                            $order_out->billing_address_number_addition,
-                        )), -40),
+//                        'street' => mb_substr($plain(implode(' ', array(
+//                            $order_out->billing_address_street,
+//                            $order_out->billing_address_number,
+//                            $order_out->billing_address_number_addition,
+//                        ))), -40),
                         'person' => $myparcel_billing_name,
-                        'company' => Help::truncate($order_out->billing_address_company, 50),
-                        'email' => $order_out->user_email,
-                        'phone' => $order_out->user_phone,
-                        'city' => $order_out->billing_address_city,
-                        'postal_code' => $order_out->billing_address_postal_code,
-                        //'number'=> '31',
-                        //'number_suffix'=> 'bis',
+                        'company' => Help::truncate($plain($order_out->billing_address_company), 50),
+                        'email' => $plain($order_out->user_email),
+                        'phone' => $plain($order_out->user_phone),
+                        'city' => $plain($order_out->billing_address_city),
+                        'postal_code' => $plain($order_out->billing_address_postal_code),
+                        'street' => Help::fitEscaped($plain($order_out->billing_address_street), 40),
+                        'number' => Help::fitEscaped($plain($order_out->billing_address_number), 8),
+                        'number_suffix' => Help::fitEscaped($plain($order_out->billing_address_number_addition), 6),
                     ),
                     'language' => 'NL',
                     'type' => 'consumer',
@@ -402,20 +403,21 @@ switch ($interval) {
                     'price_after_vat' => $myparcelAmount($order_out->amount_grand_total),
                     'shipment' => (object)array(
                         'recipient' => (object)array(
-                            'cc' => $shipping_cc,
-                            'street' => mb_substr(implode(' ', array(
-                                $order_out->shipping_address_street,
-                                $order_out->shipping_address_number,
-                                $order_out->shipping_address_number_addition,
-                            )), -40),
+                            'cc' => $order_out->shipping_address_country_iso2,
+//                            'street' => mb_substr($plain(implode(' ', array(
+//                                $order_out->shipping_address_street,
+//                                $order_out->shipping_address_number,
+//                                $order_out->shipping_address_number_addition,
+//                            ))), -40),
                             'person' => $myparcel_shipping_name,
-                            'company' => Help::truncate($order_out->shipping_address_company, 50),
-                            'email' => $order_out->user_email,
-                            'phone' => $order_out->user_phone,
-                            'city' => $order_out->shipping_address_city,
-                            'postal_code' => $order_out->shipping_address_postal_code,
-                            //'number'=> '31',
-                            //'number_suffix'=> 'bis',
+                            'company' => Help::truncate($plain($order_out->shipping_address_company), 50),
+                            'email' => $plain($order_out->user_email),
+                            'phone' => $plain($order_out->user_phone),
+                            'city' => $plain($order_out->shipping_address_city),
+                            'postal_code' => $plain($order_out->shipping_address_postal_code),
+                            'street' => Help::fitEscaped($plain($order_out->shipping_address_street), 40),
+                            'number' => Help::fitEscaped($plain($order_out->shipping_address_number), 8),
+                            'number_suffix' => Help::fitEscaped($plain($order_out->shipping_address_number_addition), 6),
                         ),
                         'pickup' => null,
                         'options' => (object)array(

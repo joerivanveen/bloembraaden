@@ -122,10 +122,13 @@ class Help
         return (string)$float; // this conversion eliminates rounding problems like .99999 and .00001
     }
 
-    public static function truncate(string $string, int $length)
+    /**
+     * Shortens plain text to $length characters (not bytes), the last three of which become '...'
+     */
+    public static function truncate(string $string, int $length): string
     {
-        if (strlen($string) <= $length) return $string;
-        return substr($string, 0, $length - 3) . '...';
+        if (mb_strlen($string) <= $length) return $string;
+        return mb_substr($string, 0, $length - 3) . '...';
     }
 
     public static function removeAccents(string $string): string
@@ -462,6 +465,80 @@ class Help
     }
 
     /**
+     * Everything in the database is html: admins enter html (or markdown) themselves, text from visitors is converted
+     * to html once, when it comes in, using this method. Entities that are already present are left alone, so escaping
+     * twice does no harm (no &amp;amp;).
+     * Use Help::unescape() wherever a value leaves as plain text (input values, json for apis, mail headers).
+     *
+     * @param string $text plain text
+     * @return string the text as html
+     * @since 0.32.3
+     */
+    public static function escape(string $text): string
+    {
+        // NOTE html401 encodes ' as &#039; like the data that is already in the database, html5 would use &apos;
+        return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401, 'UTF-8', false);
+    }
+
+    /**
+     * Escapes all string values in an object or array recursively, keys are left alone.
+     *
+     * @param mixed $data
+     * @return mixed the same structure, with all strings escaped
+     * @since 0.32.3
+     */
+    public static function escapeAll(mixed $data): mixed
+    {
+        if (true === is_string($data)) return self::escape($data);
+        if (true === is_array($data)) {
+            foreach ($data as $key => $value) {
+                $data[$key] = self::escapeAll($value);
+            }
+        } elseif ($data instanceof \stdClass) {
+            foreach ($data as $key => $value) {
+                $data->{$key} = self::escapeAll($value);
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * Shortens escaped text so it fits in a column of $length, without cutting entities or multibyte characters in half
+     *
+     * @param string|null $html escaped text, as it is stored
+     * @param int $length maximum length in bytes, as Table validates it
+     * @param string $ellipsis added when the text was cut, so it is visible it was shortened, counts towards the $length
+     * @return string the escaped and trimmed text that fits
+     * @since 0.32.3
+     */
+    public static function fitEscaped(?string $html, int $length, string $ellipsis = '…'): string
+    {
+        $html = self::escape(trim(self::unescape($html))); // normalize, so it is escaped exactly once
+        if (strlen($html) <= $length) return $html;
+        // mb_strcut cuts at a byte length, but never in the middle of a multibyte character
+        $html = mb_strcut($html, 0, $length - strlen($ellipsis), 'UTF-8');
+        // don’t leave half an html entity (e.g. &am) at the end
+        $html = rtrim(preg_replace('/&[#a-z0-9]*$/i', '', $html));
+
+        return "$html$ellipsis";
+    }
+
+    /**
+     * The counterpart of Help::escape(), returns the plain text for an html value
+     *
+     * @param string|null $html
+     * @return string plain text, with entities converted to the actual characters
+     * @since 0.32.3
+     */
+    public static function unescape(?string $html): string
+    {
+        if (null === $html) return '';
+
+        return html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    /**
      * Turns html into e-mail friendly text using some proprietary tags as well
      * @param string $html
      * @return string the cleaned html that can be used as text part for e-mail messages
@@ -478,7 +555,7 @@ class Help
         $html = str_replace('<p id="remarks"', "\r\n.\r\n.\r\nREMARKS:\r\n<p", $html);
         $html = strip_tags($html);
         // @since 0.32.3 this is plain text, show entities like &amp; and &#123; as the actual characters
-        $html = html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $html = self::unescape($html);
         $html = str_replace("\r\n ", "\r\n", $html);
         $html = str_replace("\r\n ", "\r\n", $html);
         $html = str_replace("\r\n\r\n", "\r\n", $html);
@@ -652,6 +729,8 @@ class Help
     public static function slugify(string $string): string
     {
         $string = strip_tags($string);
+        // @since 0.32.3 entities are characters, not text, so &amp; does not end up in the slug as ‘amp’
+        $string = self::unescape($string);
         // preserve underscore and hyphen
         $string = str_replace(array('_', '-'), ' ', $string);
         // only keep Unicode Letter (includes space), Number and Marks
@@ -668,17 +747,6 @@ class Help
         $string = trim($string, '-');
         // return lowercase
         return mb_strtolower($string);
-    }
-
-    public static function summarize(int $length, ...$parts): string
-    {
-        $string = trim(implode(' ', $parts));
-
-        if ($length >= strlen($string)) return $string;
-
-        $string = substr($string, 0, $length - 3);
-
-        return "$string...";
     }
 
     /**

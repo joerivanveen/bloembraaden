@@ -33,6 +33,7 @@ class Address extends BaseElement
             $address->address_country_iso2 = 'NL';
         }
 
-        return strtolower(str_replace(' ', '', "$address->address_postal_code$address->address_street$address->address_number$address->address_number_addition$address->address_country_iso2"));
+        // @since 0.32.3 compare the plain text, so an escaped and an unescaped version of the same address match
+        return mb_strtolower(str_replace(' ', '', Help::unescape("$address->address_postal_code$address->address_street$address->address_number$address->address_number_addition$address->address_country_iso2")));
     }
 }

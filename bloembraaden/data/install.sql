@@ -3566,3 +3566,64 @@ ALTER TABLE "public"."_cache"
 CREATE INDEX IF NOT EXISTS "index__cache_due" ON "public"."_cache" USING btree ("since") WHERE "due";
 
 COMMIT;
+
+-- version 0.32.3
+
+BEGIN;
+
+-- everything in the database is html, text from visitors is escaped when it comes in (Help::escape())
+-- addresses updated by the visitor were not escaped, escape them now (when it still fits the column)
+DO
+$$
+    DECLARE
+        col     Text;
+        max_len Integer;
+        escaped Text;
+    BEGIN
+        FOR col, max_len IN SELECT column_name, character_maximum_length
+                            FROM information_schema.columns
+                            WHERE table_schema = 'public'
+                              AND table_name = '_address'
+                              AND column_name LIKE 'address\_%'
+                              AND data_type = 'character varying'
+            LOOP
+                escaped := format($f$replace(replace(replace(replace(regexp_replace(%1$I,
+                    '&(?!(#[0-9]+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);)', '&amp;', 'g'),
+                    '<', '&lt;'), '>', '&gt;'), '"', '&quot;'), '''', '&#039;')$f$, col);
+                EXECUTE format($f$UPDATE "public"."_address" SET %1$I = %2$s
+                    WHERE %1$I IS DISTINCT FROM %2$s AND length(%2$s) <= %3$s$f$, col, escaped, max_len);
+            END LOOP;
+    END
+$$;
+-- values that were escaped twice (or more) are escaped once again, so &amp;amp; becomes &amp;
+DO
+$$
+    DECLARE
+        tbl Text;
+        col Text;
+        n   Integer;
+    BEGIN
+        FOREACH tbl IN ARRAY ARRAY ['_address', '_order']
+            LOOP
+                FOR col IN SELECT column_name
+                           FROM information_schema.columns
+                           WHERE table_schema = 'public'
+                             AND table_name = tbl
+                             AND (column_name LIKE '%address\_%' OR column_name IN
+                                                                    ('user_email', 'user_phone', 'user_gender',
+                                                                     'shipping_remarks', 'vat_number'))
+                             AND data_type IN ('character varying', 'text')
+                    LOOP
+                        LOOP
+                            EXECUTE format($f$UPDATE "public".%1$I
+                                SET %2$I = regexp_replace(%2$I, '&amp;(#[0-9]+;|#x[0-9a-fA-F]+;|[a-zA-Z][a-zA-Z0-9]*;)', '&\1', 'g')
+                                WHERE %2$I ~ '&amp;(#[0-9]+;|#x[0-9a-fA-F]+;|[a-zA-Z][a-zA-Z0-9]*;)'$f$, tbl, col);
+                            GET DIAGNOSTICS n = ROW_COUNT;
+                            EXIT WHEN n = 0;
+                        END LOOP;
+                    END LOOP;
+            END LOOP;
+    END
+$$;
+
+COMMIT;

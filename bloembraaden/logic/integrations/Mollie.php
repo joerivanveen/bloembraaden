@@ -42,28 +42,29 @@ class Mollie extends PaymentServiceProvider implements PaymentServiceProviderInt
             $out->billing_address_number_addition
         );
         $instance_domain = str_replace('.local', '.io', $instance->getDomain(true));
-        $data = '{
-            "amount": {
-                "currency": "EUR",
-                "value": "' . number_format($order->getGrandTotal(), 2, '.', '') . '"
-            },
-            "description": "' . htmlentities($out->order_number . ' ' . $instance->getName()) . '",
-            "redirectUrl": "' . htmlentities((string)$this->getFieldValue('returnUrl')) . '",
-            "webhookUrl": "' . str_replace('/', '\/', $instance_domain) . '\/__action__\/payment_status_update",
-            "cancelUrl": "' . htmlentities((string)$this->getFieldValue('cancelUrl')) . '",
-            "shippingAddress": {
-                "country": "' . htmlentities($out->shipping_address_country_iso2) . '",
-                "city": "' . htmlentities($out->shipping_address_city) . '",
-                "postalCode": "' . htmlentities($out->shipping_address_postal_code) . '",
-                "streetAndNumber": "' . htmlentities($shipping_street) . '"
-            },
-            "billingAddress": {
-                "country": "' . htmlentities($out->billing_address_country_iso2) . '",
-                "city": "' . htmlentities($out->billing_address_city) . '",
-                "postalCode": "' . htmlentities($out->billing_address_postal_code) . '",
-                "streetAndNumber": "' . htmlentities($billing_street) . '"
-            }
-        }';
+        // @since 0.32.3 the values from the database are html, mollie gets the plain text, properly encoded as json
+        $data = json_encode(array(
+            'amount' => array(
+                'currency' => 'EUR',
+                'value' => number_format($order->getGrandTotal(), 2, '.', ''),
+            ),
+            'description' => Help::unescape("$out->order_number {$instance->getName()}"),
+            'redirectUrl' => (string)$this->getFieldValue('returnUrl'),
+            'webhookUrl' => "$instance_domain/__action__/payment_status_update",
+            'cancelUrl' => (string)$this->getFieldValue('cancelUrl'),
+            'shippingAddress' => array(
+                'country' => Help::unescape($out->shipping_address_country_iso2),
+                'city' => Help::unescape($out->shipping_address_city),
+                'postalCode' => Help::unescape($out->shipping_address_postal_code),
+                'streetAndNumber' => Help::unescape($shipping_street),
+            ),
+            'billingAddress' => array(
+                'country' => Help::unescape($out->billing_address_country_iso2),
+                'city' => Help::unescape($out->billing_address_city),
+                'postalCode' => Help::unescape($out->billing_address_postal_code),
+                'streetAndNumber' => Help::unescape($billing_street),
+            ),
+        ));
         $curl = curl_init();
         curl_setopt_array($curl, array(
             CURLOPT_URL => self::GATEWAY_URL . 'payments',
