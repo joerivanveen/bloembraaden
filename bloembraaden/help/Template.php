@@ -399,6 +399,7 @@ class Template extends BaseLogic
             unset($output->__ref);
         }
         $check_if = array(); // @since 0.10.7 remember simple tags to check for if-statements in template last
+        $pending = array(); // @since 0.32.2 simple tags are replaced together in one pass, see replaceSimpleTags
         foreach ($output as $tag_name => $output_object) { // for each tag in the output object
             if (in_array($out_type = gettype($output_object), array('string', 'integer', 'double', 'boolean'))) {
                 if ($out_type === 'boolean') {
@@ -407,28 +408,16 @@ class Template extends BaseLogic
                     $output_object = (string)$output_object;
                 }
                 $check_if[$tag_name] = $output_object;
-                // regular tag replacement
-                if (true === str_contains($html, "{{{$tag_name}}}")) {
-                    $html = str_replace("{{{$tag_name}}}", $output_object, $html);
-                }
-                // @since 0.4.6: simple tags can be processed using a function, {{tag|function_name}}
-                while (false !== ($str_pos = strpos($html, "{{{$tag_name}|"))) {
-                    // for each occurrence, grab the function name and (try to) execute it
-                    $str_pos = $str_pos + strlen($tag_name) + 3;
-                    $end_pos = strpos($html, '}}', $str_pos);
-                    $function_name = substr($html, $str_pos, $end_pos - $str_pos);
-                    // @since 0.5.9: when not found add a hint but stay silent in the contents (for javascript-only functions)
-                    if (method_exists($this, $method_name = "peat_$function_name")) {
-                        $processed_object = $this->{$method_name}($output_object);
-                    } else {
-                        $this->addHint(strip_tags($function_name) . ' not found');
-                        $processed_object = $output_object;
-                    }
-                    $html = str_replace("{{{$tag_name}|$function_name}}", (string)$processed_object, $html);
-                }
+                $pending[$tag_name] = $output_object;
             } else {
                 $output_object = (array)$output_object; // this is a complex element which might contain indexed values that are rows
                 if (isset($template[$tag_name])) {
+                    // simple tags before this complex tag are replaced first, as always, the ones after it
+                    // will also be replaced in the html this complex tag inserts
+                    if (0 !== count($pending)) {
+                        $html = $this->replaceSimpleTags($html, $pending);
+                        $pending = array();
+                    }
                     // for each occurrence in the template, render this $output_object please
                     foreach ($template[$tag_name] as $index => $sub_template) {
                         $sub_template = (array)$sub_template; // TODO TEMP 0.5.5
@@ -501,6 +490,7 @@ class Template extends BaseLogic
                 }
             }
         }
+        if (0 !== count($pending)) $html = $this->replaceSimpleTags($html, $pending);
         //$check_if = array_reverse($check_if, true); // check in reverse order, to target the ::value:: in deeper nested tags first
         foreach ($check_if as $tag_name => $output_object) {
             // @since 0.4.12: simple elements can show / hide parts of the template
@@ -896,6 +886,50 @@ class Template extends BaseLogic
         return $html;
     }
 
+    /**
+     * Replaces all simple tags {{tag}} and {{tag|function_name(arg)|other}} in one pass
+     *
+     * @param string $html
+     * @param array $values tag_name => string value
+     * @return string
+     * @since 0.32.2
+     */
+    private function replaceSimpleTags(string $html, array $values): string
+    {
+        if (false === str_contains($html, '{{')) return $html;
+
+        return preg_replace_callback('/\{\{([^{}|]+?)(\|[^{}]*)?}}/', function (array $matches) use ($values): string {
+            // other tags and if-statements, e.g. {{tag:...}}, remain untouched
+            if (false === isset($values[$tag_name = $matches[1]])) return $matches[0];
+            // @since 0.4.6: simple tags can be processed using a function, {{tag|function_name}}
+            if (isset($matches[2]) && '' !== $matches[2]) return $this->applyFunctions($values[$tag_name], substr($matches[2], 1));
+
+            return $values[$tag_name];
+        }, $html) ?? $html;
+    }
+
+    /**
+     * @param string $value
+     * @param string $chain the template functions separated by pipes, e.g. clean|str_limit(20)
+     * @return string the value after applying the functions in order
+     * @since 0.32.2: functions can be chained and accept an argument
+     */
+    private function applyFunctions(string $value, string $chain): string
+    {
+        foreach (explode('|', $chain) as $call) {
+            if (1 === preg_match('/^([a-z0-9_]+)(?:\((.*)\))?$/i', trim($call), $matches)
+                && method_exists($this, $method_name = "peat_$matches[1]")
+            ) {
+                $value = (string)$this->{$method_name}($value, $matches[2] ?? null);
+            } else {
+                // @since 0.5.9: when not found add a hint but stay silent in the contents (for javascript-only functions)
+                $this->addHint(strip_tags($call) . ' not found');
+            }
+        }
+
+        return $value;
+    }
+
     private function removeComplexTagsRemaining(string $html): string
     {
         for ($index = 0; $index < 100; ++$index) {
@@ -1017,7 +1051,7 @@ class Template extends BaseLogic
      * @return string stripped and cleaned version for use in head, textareas etc.
      * @noinspection PhpUnusedPrivateMethodInspection This is a template function callable from templates using |clean
      */
-    private function peat_clean(string $str): string
+    private function peat_clean(string $str, ?string $arg = null): string
     {
         return htmlentities(str_replace(array("\n", "\r", "\t"), ' ', strip_tags(str_replace('><', '> <', $str))));
     }
@@ -1026,54 +1060,69 @@ class Template extends BaseLogic
      * @param string $str the (html) string that may contain template tags
      * @return string all the curly brackets and :not: statements are html encoded so no processing will take place
      */
-    private function peat_no_render(string $str): string
+    private function peat_no_render(string $str, ?string $arg = null): string
     {
         return str_replace(array('{', '}', ':not:'), array('&#123;', '&#125;', '&#58;not&#58;'), $str);
     }
 
-    private function peat_as_float(string $str): float
+    private function peat_as_float(string $str, ?string $arg = null): float
     {
         return Help::asFloat($str, 0);
     }
 
-    private function peat_minus_one(string $str): string
+    private function peat_minus_one(string $str, ?string $arg = null): string
     {
         if (is_numeric($str)) return (string)((int)$str - 1);
 
         return $str;
     }
 
-    private function peat_plus_one(string $str): string
+    private function peat_plus_one(string $str, ?string $arg = null): string
     {
         if (is_numeric($str)) return (string)((int)$str + 1);
 
         return $str;
     }
 
-    private function peat_encode_for_template(string $str): string
+    private function peat_encode_for_template(string $str, ?string $arg = null): string
     {
         $str = htmlentities($str);
 
         return $this->peat_no_render($str);
     }
 
-    private function peat_enquote(string $str): string
+    private function peat_enquote(string $str, ?string $arg = null): string
     {
         return str_replace('"', '&quot;', $str);
     }
 
-    private function peat_to_upper(string $str): string
+    private function peat_to_upper(string $str, ?string $arg = null): string
     {
         return mb_strtoupper($str);
     }
 
-    private function peat_to_lower(string $str): string
+    private function peat_to_lower(string $str, ?string $arg = null): string
     {
         return mb_strtolower($str);
     }
 
-    private function peat_uc_first(string $str): string
+    private function peat_uc_first(string $str, ?string $arg = null): string
     {
         return ucfirst($str);
+    }
+
+    /**
+     * {{tag|str_limit(20)}} limits the string to 20 characters, ending in … when it was cut
+     * @since 0.32.2
+     */
+    private function peat_str_limit(string $str, ?string $arg = null): string
+    {
+        $limit = (int)$arg;
+        if ($limit < 1 || mb_strlen($str) <= $limit) return $str;
+        $str = rtrim(mb_substr($str, 0, $limit - 1));
+        // don’t leave half an html entity (e.g. &amp;) at the end
+        $str = rtrim(preg_replace('/&[#a-z0-9]*$/i', '', $str));
+
+        return "{$str}…";
     }
 }

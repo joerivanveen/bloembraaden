@@ -1757,12 +1757,11 @@ PEATCMS_template.prototype.inOpenTag = function (needle, haystack) {
 PEATCMS_template.prototype.renderOutput = function (out, template) {
     const admin = ('undefined' !== typeof CMS_admin);
     let break_reference = template.__html__ || '', html = break_reference,
-        tag_name, output_object, processed_object, type_of_object, value,
+        tag_name, output_object, type_of_object, value,
         // vars needed later:
         len, i, temp_i, temp_len, temp_rows, row_i, temp_remember_html, sub_template, row_template, sub_html,
         build_rows, obj, __count__, in_open_tag, check_if = [], true_part, bracket_count,
-        // vars used for | method_name calling
-        start, end, function_name, function_peat,
+        start, end,
         // vars used by : template show / hide
         content, parts, equals, is_false, str_to_replace, tag_start;
     // process out object
@@ -1776,12 +1775,19 @@ PEATCMS_template.prototype.renderOutput = function (out, template) {
             out[prop] = PEATCMS_globals[prop];
         }
     }
+    const pending = new Map(); // @since 0.32.3 simple tags waiting to be replaced in one pass, see replaceSimpleTags
     for (tag_name in out) {
         if (false === out.hasOwnProperty(tag_name)) continue;
         if ('undefined' === (type_of_object = typeof (output_object = out[tag_name]))) continue;
         if ('object' === type_of_object) {
             // this is a complex element which might contain indexed values that are rows
             if (template.hasOwnProperty(tag_name)) {
+                // simple tags before this complex tag are replaced first, as always, the ones after it
+                // will also be replaced in the html this complex tag inserts
+                if (0 !== pending.size) {
+                    html = this.replaceSimpleTags(html, pending);
+                    pending.clear();
+                }
                 // for each occurrence in the template, render this out object please
                 //console.log(`going to renderOutput ${tag_name}`, template[tag_name]);
                 //console.log(output_object);
@@ -1840,7 +1846,8 @@ PEATCMS_template.prototype.renderOutput = function (out, template) {
                                 // }
                                 build_rows += this.removeComplexTagsRemaining(this.renderOutput(obj, row_template));
                             }
-                            sub_template.__html__ = sub_template.__html__.replace(`{{__row__[${temp_i}]}}`, build_rows);
+                            // use a function as replacement, a string would have its $& etc. interpreted
+                            sub_template.__html__ = sub_template.__html__.replace(`{{__row__[${temp_i}]}}`, () => build_rows);
                         }
                     }
                     sub_html = this.renderOutput(output_object, sub_template);
@@ -1850,39 +1857,17 @@ PEATCMS_template.prototype.renderOutput = function (out, template) {
                     } else {
                         sub_html = this.removeComplexTagsRemaining(sub_html);
                     }
-                    html = html.replace(`{{${tag_name}[${i}]}}`, sub_html);
+                    html = html.replace(`{{${tag_name}[${i}]}}`, () => sub_html);
                 }
             }
         } else if (['string', 'number', 'boolean'].includes(type_of_object)) {
             check_if.push({tag_name: tag_name, output_object: output_object}); // @since 0.10.7 remember tags to check for if-statements in template last
-            // todo security this might prevent scripts in content but execution is already blocked and we cannot block scripts in templates... that might be the real security issue, someone writing templates...
-            // const output_string = output_object.toString();
-            // if (output_string.length > 8 && -1 !== output_string.indexOf('<script')) {
-            //     html = PEATCMS.replace(`{{${tag_name}}}`, 'ILLEGAL SCRIPT TAG', html);
-            // } else {
-            //     html = PEATCMS.replace(`{{${tag_name}}}`, output_string, html);
-            // }
-            html = PEATCMS.replace(`{{${tag_name}}}`, output_object.toString(), html);
-            // @since 0.4.6: simple tags can also be processed by a function by using a pipe character |, {{tag|function_name}}
-            while ((start = html.indexOf(`{{${tag_name}|`)) > -1) {
-                start += 3 + tag_name.length;
-                end = html.indexOf('}}', start);
-                function_name = html.substring(start, end);
-                function_peat = `peat_${function_name}`;
-                if (typeof this[function_peat] === 'function') {
-                    processed_object = this[function_peat](output_object);
-                } else if (typeof window[function_name] === 'function') { /* @since 0.5.9 allow user functions */
-                    processed_object = window[function_name](output_object).toString();
-                } else {
-                    console.warn(`PEATCMS template function ${function_name} not found`);
-                    processed_object = `${output_object.toString()} <span class="warn">(template function not found: ${function_name})</span>`;
-                }
-                html = PEATCMS.replace(`{{${tag_name}|${function_name}}}`, processed_object, html);
-            }
+            pending.set(tag_name, output_object); // @since 0.32.2 simple tags are replaced together in one pass
         } else {
             if (VERBOSE) console.warn(`Unrecognized type of tag for ${tag_name}`, type_of_object);
         }
     }
+    if (0 !== pending.size) html = this.replaceSimpleTags(html, pending);
     for (i = 0, len = check_if.length; i < len; ++i) {
         obj = check_if[i];
         tag_name = obj.tag_name;
@@ -1951,6 +1936,49 @@ PEATCMS_template.prototype.renderOutput = function (out, template) {
     // return this.convertTagsRemaining(html);
     return html; // removesingletagsremaining prevents similar single tags being rendered in an outer loop
     // e.g. the image:slug of a variant in a product excerpt, but also csrf_token in a form inside something else...
+}
+
+/**
+ * Replaces all simple tags {{tag}} and {{tag|function_name(arg)|other}} in one pass
+ * @param html string
+ * @param values Map tag_name => value
+ * @returns string
+ * @since 0.32.2
+ */
+PEATCMS_template.prototype.replaceSimpleTags = function (html, values) {
+    if (-1 === html.indexOf('{{')) return html;
+    // use a function as replacement, so $& etc. in the values are not interpreted
+    return html.replace(/\{\{([^{}|]+?)(\|[^{}]*)?}}/g, (match, tag_name, chain) => {
+        // other tags and if-statements, e.g. {{tag:...}}, remain untouched
+        if (false === values.has(tag_name)) return match;
+        // @since 0.4.6: simple tags can also be processed by a function by using a pipe character |, {{tag|function_name}}
+        if (chain) return this.applyFunctions(values.get(tag_name), chain.slice(1));
+        return values.get(tag_name).toString();
+    });
+}
+
+/**
+ * @param value the value of the tag
+ * @param chain string the template functions separated by pipes, e.g. clean|str_limit(20)
+ * @returns string the value after applying the functions in order
+ * @since 0.32.2: functions can be chained and accept an argument
+ */
+PEATCMS_template.prototype.applyFunctions = function (value, chain) {
+    for (const call of chain.split('|')) {
+        const match = call.trim().match(/^([a-z0-9_]+)(?:\((.*)\))?$/i),
+            function_name = match ? match[1] : call,
+            function_peat = `peat_${function_name}`;
+        if (match && typeof this[function_peat] === 'function') {
+            value = this[function_peat](value, match[2]);
+        } else if (match && typeof window[function_name] === 'function') { /* @since 0.5.9 allow user functions */
+            value = window[function_name](value, match[2]);
+        } else {
+            console.warn(`PEATCMS template function ${function_name} not found`);
+            value = `${value.toString()} <span class="warn">(template function not found: ${function_name})</span>`;
+        }
+        value = value.toString();
+    }
+    return value;
 }
 
 PEATCMS_template.prototype.splitNot = function (html) {
@@ -2234,6 +2262,18 @@ PEATCMS_template.prototype.peat_to_upper = function (str) {
 PEATCMS_template.prototype.peat_uc_first = function (str) {
     if (!str) return str;
     return str[0].toUpperCase() + str.slice(1);
+}
+/**
+ * {{tag|str_limit(20)}} limits the string to 20 characters, ending in … when it was cut
+ * @since 0.32.2
+ */
+PEATCMS_template.prototype.peat_str_limit = function (str, arg) {
+    const limit = parseInt(arg),
+        chars = [...str.toString()]; // code points, like mb_substr
+    if (!(limit > 0) || chars.length <= limit) return str;
+    str = chars.slice(0, limit - 1).join('').trimEnd();
+    // don’t leave half an html entity (e.g. &amp;) at the end
+    return `${str.replace(/&[#a-z0-9]*$/i, '').trimEnd()}…`;
 }
 
 /**
