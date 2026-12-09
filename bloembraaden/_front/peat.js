@@ -1913,7 +1913,7 @@ PEATCMS_template.prototype.renderOutput = function (out, template) {
                         const part = parts[p];
                         bracket_count += part.split('{{').length - part.split('}}').length;
                         if (0 === bracket_count) {
-                            parts[p] = part + output_object;
+                            parts[p] = part + this.inert(output_object.toString());
                         } else {
                             parts[p] = part + '::value::';
                         }
@@ -1952,9 +1952,21 @@ PEATCMS_template.prototype.replaceSimpleTags = function (html, values) {
         // other tags and if-statements, e.g. {{tag:...}}, remain untouched
         if (false === values.has(tag_name)) return match;
         // @since 0.4.6: simple tags can also be processed by a function by using a pipe character |, {{tag|function_name}}
-        if (chain) return this.applyFunctions(values.get(tag_name), chain.slice(1));
-        return values.get(tag_name).toString();
+        if (chain) return this.inert(this.applyFunctions(values.get(tag_name), chain.slice(1)));
+        return this.inert(values.get(tag_name).toString());
     });
+}
+
+/**
+ * Values must never be able to contain live template syntax, e.g. content with {{nonce}} would get the real nonce
+ * Applied after the template functions, so e.g. |encode_for_template is not encoded twice
+ * @param value string
+ * @returns string the value with { } and :not: html encoded, so no processing will take place
+ * @since 0.32.2
+ */
+PEATCMS_template.prototype.inert = function (value) {
+    if (-1 === value.indexOf('{') && -1 === value.indexOf('}') && -1 === value.indexOf(':not:')) return value;
+    return value.replace(/[{}]|:not:/g, (match) => ('{' === match ? '&#123;' : ('}' === match ? '&#125;' : '&#58;not&#58;')));
 }
 
 /**
@@ -2214,11 +2226,7 @@ PEATCMS_template.prototype.peat_enquote = function (str) {
 }
 
 PEATCMS_template.prototype.peat_no_render = function (str) {
-    return PEATCMS.replace(':not:', '&#58;not&#58;',
-        PEATCMS.replace('}', '&#125;',
-            PEATCMS.replace('{', '&#123;', str)
-        )
-    );
+    return this.inert(str.toString());
 }
 
 PEATCMS_template.prototype.peat_encode_for_template = function (str) {

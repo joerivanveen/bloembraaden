@@ -551,7 +551,7 @@ class Template extends BaseLogic
 //                            var_dump($bracket_count, $output_object, $part);
 //                            echo '</textarea>';
                             if (0 === $bracket_count) {
-                                $parts[$index] = "$part$output_object";
+                                $parts[$index] = $part . self::inert($output_object);
                             } else {
                                 $parts[$index] = "$part::value::";
                             }
@@ -892,7 +892,7 @@ class Template extends BaseLogic
      * @param string $html
      * @param array $values tag_name => string value
      * @return string
-     * @since 0.32.2
+     * @since 0.32.3
      */
     private function replaceSimpleTags(string $html, array $values): string
     {
@@ -902,17 +902,36 @@ class Template extends BaseLogic
             // other tags and if-statements, e.g. {{tag:...}}, remain untouched
             if (false === isset($values[$tag_name = $matches[1]])) return $matches[0];
             // @since 0.4.6: simple tags can be processed using a function, {{tag|function_name}}
-            if (isset($matches[2]) && '' !== $matches[2]) return $this->applyFunctions($values[$tag_name], substr($matches[2], 1));
+            if (isset($matches[2]) && '' !== $matches[2]) {
+                return self::inert($this->applyFunctions($values[$tag_name], substr($matches[2], 1)));
+            }
 
-            return $values[$tag_name];
+            return self::inert($values[$tag_name]);
         }, $html) ?? $html;
+    }
+
+    /**
+     * Values must never be able to contain live template syntax, e.g. content with {{nonce}} would get the real nonce
+     * Applied after the template functions, so e.g. |encode_for_template is not encoded twice
+     *
+     * @param string $value
+     * @return string the value with { } and :not: html encoded, so no processing will take place
+     * @since 0.32.3
+     */
+    private static function inert(string $value): string
+    {
+        if (false === str_contains($value, '{') && false === str_contains($value, '}') && false === str_contains($value, ':not:')) {
+            return $value;
+        }
+
+        return str_replace(array('{', '}', ':not:'), array('&#123;', '&#125;', '&#58;not&#58;'), $value);
     }
 
     /**
      * @param string $value
      * @param string $chain the template functions separated by pipes, e.g. clean|str_limit(20)
      * @return string the value after applying the functions in order
-     * @since 0.32.2: functions can be chained and accept an argument
+     * @since 0.32.3: functions can be chained and accept an argument
      */
     private function applyFunctions(string $value, string $chain): string
     {
@@ -1062,7 +1081,7 @@ class Template extends BaseLogic
      */
     private function peat_no_render(string $str, ?string $arg = null): string
     {
-        return str_replace(array('{', '}', ':not:'), array('&#123;', '&#125;', '&#58;not&#58;'), $str);
+        return self::inert($str);
     }
 
     private function peat_as_float(string $str, ?string $arg = null): float

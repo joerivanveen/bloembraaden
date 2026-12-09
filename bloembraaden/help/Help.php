@@ -477,6 +477,8 @@ class Help
         $html = str_replace('</h2>', "</h2>\r\n", $html);
         $html = str_replace('<p id="remarks"', "\r\n.\r\n.\r\nREMARKS:\r\n<p", $html);
         $html = strip_tags($html);
+        // @since 0.32.3 this is plain text, show entities like &amp; and &#123; as the actual characters
+        $html = html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $html = str_replace("\r\n ", "\r\n", $html);
         $html = str_replace("\r\n ", "\r\n", $html);
         $html = str_replace("\r\n\r\n", "\r\n", $html);
