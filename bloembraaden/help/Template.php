@@ -399,7 +399,7 @@ class Template extends BaseLogic
             unset($output->__ref);
         }
         $check_if = array(); // @since 0.10.7 remember simple tags to check for if-statements in template last
-        $pending = array(); // @since 0.32.2 simple tags are replaced together in one pass, see replaceSimpleTags
+        $pending = array(); // @since 0.32.3 simple tags are replaced together in one pass, see replaceSimpleTags
         foreach ($output as $tag_name => $output_object) { // for each tag in the output object
             if (in_array($out_type = gettype($output_object), array('string', 'integer', 'double', 'boolean'))) {
                 if ($out_type === 'boolean') {
@@ -1132,7 +1132,7 @@ class Template extends BaseLogic
 
     /**
      * {{tag|str_limit(20)}} limits the string to 20 characters, ending in … when it was cut
-     * @since 0.32.2
+     * @since 0.32.3
      */
     private function peat_str_limit(string $str, ?string $arg = null): string
     {

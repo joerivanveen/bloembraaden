@@ -5,7 +5,7 @@ namespace Bloembraaden;
 
 /**
  * Creates pdf documents from html using dompdf, which is only loaded when a pdf is actually made
- * @since 0.32.2
+ * @since 0.32.3
  */
 class Pdf
 {

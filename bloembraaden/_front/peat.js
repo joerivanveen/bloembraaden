@@ -1862,7 +1862,7 @@ PEATCMS_template.prototype.renderOutput = function (out, template) {
             }
         } else if (['string', 'number', 'boolean'].includes(type_of_object)) {
             check_if.push({tag_name: tag_name, output_object: output_object}); // @since 0.10.7 remember tags to check for if-statements in template last
-            pending.set(tag_name, output_object); // @since 0.32.2 simple tags are replaced together in one pass
+            pending.set(tag_name, output_object); // @since 0.32.3 simple tags are replaced together in one pass
         } else {
             if (VERBOSE) console.warn(`Unrecognized type of tag for ${tag_name}`, type_of_object);
         }
@@ -1943,7 +1943,7 @@ PEATCMS_template.prototype.renderOutput = function (out, template) {
  * @param html string
  * @param values Map tag_name => value
  * @returns string
- * @since 0.32.2
+ * @since 0.32.3
  */
 PEATCMS_template.prototype.replaceSimpleTags = function (html, values) {
     if (-1 === html.indexOf('{{')) return html;
@@ -1962,7 +1962,7 @@ PEATCMS_template.prototype.replaceSimpleTags = function (html, values) {
  * Applied after the template functions, so e.g. |encode_for_template is not encoded twice
  * @param value string
  * @returns string the value with { } and :not: html encoded, so no processing will take place
- * @since 0.32.2
+ * @since 0.32.3
  */
 PEATCMS_template.prototype.inert = function (value) {
     if (-1 === value.indexOf('{') && -1 === value.indexOf('}') && -1 === value.indexOf(':not:')) return value;
@@ -1973,7 +1973,7 @@ PEATCMS_template.prototype.inert = function (value) {
  * @param value the value of the tag
  * @param chain string the template functions separated by pipes, e.g. clean|str_limit(20)
  * @returns string the value after applying the functions in order
- * @since 0.32.2: functions can be chained and accept an argument
+ * @since 0.32.3: functions can be chained and accept an argument
  */
 PEATCMS_template.prototype.applyFunctions = function (value, chain) {
     for (const call of chain.split('|')) {
@@ -2273,7 +2273,7 @@ PEATCMS_template.prototype.peat_uc_first = function (str) {
 }
 /**
  * {{tag|str_limit(20)}} limits the string to 20 characters, ending in … when it was cut
- * @since 0.32.2
+ * @since 0.32.3
  */
 PEATCMS_template.prototype.peat_str_limit = function (str, arg) {
     const limit = parseInt(arg),

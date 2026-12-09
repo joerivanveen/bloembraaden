@@ -238,7 +238,7 @@ switch ($interval) {
                             Help::addError($e);
                             continue;
                         }
-                        // @since 0.32.2 make the pdf locally with dompdf
+                        // @since 0.32.3 make the pdf locally with dompdf
                         try {
                             $result = Pdf::fromHtml($html, $row->domain);
                         } catch (\Throwable $e) {
