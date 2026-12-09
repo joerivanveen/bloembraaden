@@ -336,12 +336,6 @@ switch ($interval) {
                 $order_out = $order->getOutput();
                 $package_type = 1;
                 if ($order_out->local_pickup) $package_type = 3;
-                // backwards compatible local pickup, todo 0.27.0 remove when no longer in use
-                $shipping_cc = $order_out->shipping_address_country_iso2;
-                if ('XX' === $shipping_cc || 'AFHALEN IN DE WINKEL' === $order_out->shipping_address_company ?? ''){
-                    $shipping_cc = 'NL';
-                    $package_type = 3;
-                }
                 $order_lines = array();
                 foreach ($order_out->__items__ as $index => $line) {
                     $quantity = (int)$line->quantity;
