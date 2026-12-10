@@ -41,7 +41,7 @@ class Mollie extends PaymentServiceProvider implements PaymentServiceProviderInt
             $out->billing_address_number . ' ' .
             $out->billing_address_number_addition
         );
-        $instance_domain = str_replace('.local', '.io', $instance->getDomain(true));
+        $instance_domain = str_replace('.test', '.io', $instance->getDomain(true));
         // @since 0.32.3 the values from the database are html, mollie gets the plain text, properly encoded as json
         $data = json_encode(array(
             'amount' => array(
