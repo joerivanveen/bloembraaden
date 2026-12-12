@@ -1393,15 +1393,17 @@ PEATCMS_ajax.prototype.setUpProcess = function (xhr, on_done, config) {
                     if (true === obj.hasOwnProperty('content')) {
                         str = obj.content;
                         if ('string' !== typeof (str)) str = JSON.stringify(str);
-                        if (PEAT.copyToClipboard(str)) {
-                            str = (obj.hasOwnProperty('file_name')) ? obj.file_name : 'content';
-                            PEAT.message(`${str} copied to clipboard!`, 'note');
-                        } else {
-                            console.log(str);
-                            PEAT.message('Could not be copied to clipboard. Data in console.', 'warn');
-                        }
+                        PEAT.copyToClipboard(str).then(function (ok) {
+                            if (ok) {
+                                str = (obj.hasOwnProperty('file_name')) ? obj.file_name : 'content';
+                                PEAT.message(`${str} copied to clipboard!`, 'note');
+                            } else {
+                                console.log(str);
+                                PEAT.message('Could not be copied to clipboard. Data in console.', 'warn');
+                            }
+                        });
                     } else {
-                        console.error('download property detected but without content...')
+                        console.error('Download property detected but without content...')
                     }
                 }
                 // @since 0.6.1 update session variables that were changed on the server
@@ -2411,51 +2413,15 @@ PEATCMS.prototype.setStyleRule = function (selector, rule) {
 PEATCMS.prototype.lastClicked = function () {
     return window.PEATCMS_globals.peatcms_last_clicked_node;
 }
-PEATCMS.prototype.copyToClipboard = async function (str) {
-    if (navigator.clipboard) {
-        await navigator.clipboard.writeText(str).then(function () {
-            return true;
-        }).catch(function () {
-            return false;
-        });
-    } else { // todo remove this 'execCommand' shizzle once the clipboard api has sufficient support
-        let success = false,
-            selected;
-        const el = document.createElement('textarea'); // Create a <textarea> element
-        el.setAttribute('readonly', 'true'); // Make it readonly to be tamper-proof
-        el.setAttribute('contenteditable', 'true'); // for ios
-        el.style.position = 'absolute';
-        el.style.left = '-9999px'; // Move outside the screen to make it invisible
-        el.value = str; // Set its value to the string that you want copied
-        document.body.appendChild(el); // Append the <textarea> element to the HTML document
-        selected =
-            document.getSelection().rangeCount > 0 // Check if there is any content selected previously
-                ? document.getSelection().getRangeAt(0) // Store selection if found
-                : false; // Mark as false to know no selection existed before
-        el.select(); // Select the <textarea> content
-        if (document.execCommand('copy')) {
-            success = true;
-        } // Copy - only works as a result of a user action (e.g. click events)
-        if (success === false) { // try something else (iOS, ipad....)
-            var range = document.createRange();
-            range.selectNodeContents(el);
-            var selection = window.getSelection();
-            selection.removeAllRanges();
-            selection.addRange(range);
-            el.setSelectionRange(0, 999999);
-            if (document.execCommand('copy')) {
-                success = true;
-            } // Copy - only works as a result of a user action (e.g. click events)
-        }
-        document.body.removeChild(el); // Remove the <textarea> element
-        if (selected) { // If a selection existed before copying
-            document.getSelection().removeAllRanges(); // Unselect everything on the HTML document
-            document.getSelection().addRange(selected); // Restore the original selection
-        }
-
-        return success;
+PEATCMS.prototype.copyToClipboard = function (str) {
+    if (!navigator.clipboard) {
+        console.warn('Clipboard API not supported');
+        return Promise.resolve(false);
     }
-}
+    return navigator.clipboard.writeText(str)
+        .then(() => true)
+        .catch(() => false);
+};
 
 /**
  * Mimics document.addEventListener but for peatcms custom events there is the option of calling them once.

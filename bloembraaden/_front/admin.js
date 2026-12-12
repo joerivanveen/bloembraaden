@@ -2407,9 +2407,9 @@ function PEATCMS_admin() {
         ) {
             el.addEventListener('click', function () {
                 const payment_link = NAV.root + PEATCMS.replace(' ', '', this.getAttribute('data-href'));
-                if (PEAT.copyToClipboard(payment_link)) {
-                    PEAT.message('Link copied to clipboard.');
-                }
+                PEAT.copyToClipboard(payment_link).then(function (ok) {
+                    ok && PEAT.message('Link copied to clipboard.');
+                });
             });
         }
         document.querySelectorAll('.session_destroy').forEach(function (el) {
