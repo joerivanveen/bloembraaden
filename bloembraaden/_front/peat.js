@@ -3519,18 +3519,8 @@ window.addEventListener('popstate', function (e) {
         }
         //document.location.reload(); // this keeps reloading on safari / iphone
     } else { // e.state holds max 640k so you can't put an element in it
-        const path = e.state.path,
-            identifier = e.state.uniqid || path,
-            scroll = JSON.parse(sessionStorage.getItem(`scroll:${identifier}`));
-        NAV.uniqid = identifier; // update for current run
+        const path = e.state.path;
         NAV.signalStartNavigating(path);
-        if (VERBOSE) console.log(e);
-        // @since 0.7.1 restore scrolling position from history (after rendering)
-        if (scroll) {
-            PEAT.addEventListener('peatcms.navigation_end', function () {
-                window.scrollTo(scroll.scrollX, scroll.scrollY);
-            }, true); // true means event is only executed once then removed
-        }
         NAV.refresh(path);
     }
 });
@@ -3716,7 +3706,6 @@ PEATCMS_navigator.prototype.refresh = function (path) {
             slug = unpack_temp(slug);
             this.cache({state: slug});
             delete globals.slug;
-            //TODO JOERI delete?
             PEAT.addEventListener('peatcms.document_ready', function () {
                 delete window.PEATCMS_globals.slugs
             }, true);
@@ -3731,8 +3720,11 @@ PEATCMS_navigator.prototype.refresh = function (path) {
                 PEAT.render(el, function (el) {
                     self.element = el; // cache current element
                     // @since 0.31.0 add unique id in history
-                    const uniqid = PEATCMS.uniqid();
+                    const uniqid = history.state.uniqid || PEATCMS.uniqid(),
+                        scroll = JSON.parse(sessionStorage.getItem(`scroll:${uniqid}`));
                     self.uniqid = uniqid; // so you can identify the history entry
+                    // restore scrolling position from history (after rendering)
+                    scroll && window.scrollTo(scroll.scrollX, scroll.scrollY);
                     //self.rememberScrollingPosition();
                     // data holds max 640k hence you can't put pages in it
                     window.history.replaceState({
