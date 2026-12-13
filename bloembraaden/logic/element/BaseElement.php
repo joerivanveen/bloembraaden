@@ -55,9 +55,7 @@ class BaseElement extends BaseLogic implements Element
         $peat_type = $this->getType();
         foreach ($data as $column_name => $column_value) {
             if (false === is_int($column_value)) continue; // all the referencing tables go by (int) id
-            if (($arr = $this->updateRef($column_name, $column_value, $peat_type))) {
-                $data = array_merge($data, $arr);
-            }
+            $data = array_merge($data, $this->updateRef($column_name, $column_value, $peat_type));
         }
         if (true === db()->updateElement($peat_type, $data, $this->getId())) {
             // get a fresh row straight from the database, if that fails, the element is deleted, or otherwise gone
@@ -86,10 +84,9 @@ class BaseElement extends BaseLogic implements Element
     {
         // for product_id update the serie_id, for serie_id update the brand_id
         // setup data array for chainParents
-        // TODO the element knows too much, the chain must be automated
         $arr = array($column_name => $column_value);
-        if (isset($arr['product_id'])) {
-            if (($tmp = db()->fetchElementRow(new Type('product'), $column_value))) {
+        if (true === isset($arr['product_id'])) {
+            if (null !== ($tmp = db()->fetchElementRow(new Type('product'), $column_value))) {
                 if ($serie_id = $tmp->serie_id) {
                     $arr = array_merge($arr, array('serie_id' => $serie_id));
                 } else {
@@ -99,8 +96,8 @@ class BaseElement extends BaseLogic implements Element
                 $this->addError(sprintf('Parent chain update fail for product_id %s', $column_value));
             }
         }
-        if (isset($arr['serie_id'])) {
-            if (($tmp = db()->fetchElementRow(new Type('serie'), $arr['serie_id']))) {
+        if (true === isset($arr['serie_id'])) {
+            if (null !== ($tmp = db()->fetchElementRow(new Type('serie'), $arr['serie_id']))) {
                 if ($brand_id = $tmp->brand_id) {
                     $arr = array_merge($arr, array('brand_id' => $brand_id));
                 } else {

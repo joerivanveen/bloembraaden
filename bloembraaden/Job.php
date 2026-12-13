@@ -694,7 +694,7 @@ switch ($interval) {
                 if (($affected = count($db->updateElementsWhere(
                     new Type('variant'),
                     array('serie_id' => 0),
-                    array('serie_id' => $row->serie_id))))
+                    array('serie_id' => $row->serie_id, 'instance_id' => $row->instance_id))))
                 ) {
                     echo "Removed serie for $affected variants.\n";
                 }
@@ -703,7 +703,7 @@ switch ($interval) {
             if (($keys = $db->updateElementsWhere(
                 new Type('product'),
                 array('brand_id' => $serie->brand_id),
-                array('serie_id' => $serie->serie_id))
+                array('serie_id' => $serie->serie_id, 'instance_id' => $row->instance_id))
             )) {
                 $affected = count($keys);
                 echo "Updated $affected products with serie $serie->slug.\n";
@@ -726,7 +726,7 @@ switch ($interval) {
                         if (($affected = count($db->updateElementsWhere(
                             new Type('variant'),
                             array('product_id' => 0),
-                            array('product_id' => $row->product_id))))
+                            array('product_id' => $row->product_id, 'instance_id' => $row->instance_id))))
                         ) {
                             echo "Removed product for $affected variants.\n";
                         }
@@ -736,7 +736,7 @@ switch ($interval) {
                 if (($keys = $db->updateElementsWhere(
                     new Type('variant'),
                     array('brand_id' => $product->brand_id, 'serie_id' => $product->serie_id),
-                    array('product_id' => $product->product_id))
+                    array('product_id' => $product->product_id, 'instance_id' => $row->instance_id))
                 )) {
                     $affected = count($keys);
                     echo "Updated $affected variants with product $product->slug.\n";
