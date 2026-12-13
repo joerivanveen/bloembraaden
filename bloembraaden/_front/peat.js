@@ -3686,7 +3686,7 @@ PEATCMS_navigator.prototype.refresh = function (path) {
                 PEAT.render(el, function (el) {
                     self.element = el; // cache current element
                     // @since 0.31.0 add unique id in history
-                    const uniqid = history.state.uniqid || PEATCMS.uniqid(),
+                    const uniqid = history.state?.uniqid || PEATCMS.uniqid(),
                         scroll = JSON.parse(sessionStorage.getItem(`scroll:${uniqid}`));
                     self.uniqid = uniqid; // so you can identify the history entry
                     // restore scrolling position from history (after rendering)
