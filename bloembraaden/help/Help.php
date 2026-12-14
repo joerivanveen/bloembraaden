@@ -1044,7 +1044,9 @@ class Help
                                     $update_order_numbers = true;
                                 }
                                 $info = $db->getTableInfo($table_name);
-                                if ('_history' !== $table_name) { // history has no id column
+                                if ('_history' === $table_name) { // history has no id column
+                                    $id_column_name = null;
+                                } else {
                                     $id_column_name = $info->getIdColumn()->getName();
                                     // check the columns, if any _id column is present, it has to be translated
                                     foreach ($info->getColumnNames() as $index => $column_name) {
@@ -1079,9 +1081,11 @@ class Help
                                             $logger->log("Cleared $affected rows from $table_name");
                                         }
                                         $logger->log("Importing table $table_name ($row_count rows)");
-                                        // import the table line by line and register the id->id translation
-                                        $ids[$id_column_name] = array();
-                                        $id_column_tables[$id_column_name] = $table_name; // @since 0.32.0 for the _history keys
+                                        if (null !== $id_column_name) {
+                                            // import the table line by line and register the id->id translation
+                                            $ids[$id_column_name] = array();
+                                            $id_column_tables[$id_column_name] = $table_name; // @since 0.32.0 for the _history keys
+                                        }
                                     }
                                 } else { // 'wait' === $row_treat
                                     $logger->log("Save table $table_name for later");
@@ -1163,7 +1167,7 @@ class Help
                                             $row['filename_saved'] = 'IMPORT'; // to trigger the import job
                                         }
                                         $new_id = $db->insertRowAndReturnKey($table_name, $row, true);
-                                        if (null !== $new_id) {
+                                        if (null !== $new_id && null !== $id_column_name) {
                                             ++$row_index;
                                             $ids[$id_column_name][$old_id] = $new_id;
                                         }
