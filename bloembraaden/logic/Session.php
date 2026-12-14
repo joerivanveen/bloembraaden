@@ -164,10 +164,13 @@ class Session extends BaseLogic
                         return $this->refreshAfterLogin(array('user_id' => $row->id));
                     }
                 } elseif (($this->admin = new Admin($row->id))) {
-                    return $this->refreshAfterLogin(array('admin_id' => $row->id));
+                    if (true === $this->admin->isRelatedInstanceId(Setup::$instance_id)) {
+                        return $this->refreshAfterLogin(array('admin_id' => $row->id));
+                    } else {
+                        $this->addError("Admin $row->id is not related to instance " . Setup::$instance_id);
+                    }
                 }
-                $this->addError("Email checks out in password_verify(), but no user is found.");
-                $this->addMessage(__('Name / pass checks out, but no user found.', 'peatcms'), 'error');
+                $this->addError("Email checks out in password_verify(), but no suitable user is found.");
             }
         }
         $this->addMessage(__('Name / pass combination unknown.', 'peatcms'), 'warn');
@@ -349,6 +352,8 @@ class Session extends BaseLogic
      */
     public function load(): bool
     {
+        $this->user = null;
+        $this->admin = null;
         // get all the stuff from the database
         if (($this->row = $row = db()->fetchSession($this->token))) {
             // get user
