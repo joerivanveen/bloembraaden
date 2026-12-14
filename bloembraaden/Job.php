@@ -797,10 +797,14 @@ switch ($interval) {
             $img = new Image($row);
             Setup::$instance_id = $row->instance_id;
             echo $img->getSlug(), "\n";
-            if (true === $img->process($logger)) {
-                echo "^ SUCCESS ";
-            } else {
-                echo "^ FAIL ";
+            try {
+                if (true === $img->process($logger)) {
+                    echo "^ SUCCESS ";
+                } else {
+                    echo "^ FAIL ";
+                }
+            } catch (\Throwable $e) {
+                echo "^ ERROR ", $e->getMessage(), "\n";
             }
             $logger->out()->clear();
             echo "\n";

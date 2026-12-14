@@ -31,6 +31,19 @@ class Image extends BaseElement
         ));
     }
 
+    /**
+     * @param LoggerInterface $logger
+     * @return bool always returns false, because the image is not processable
+     */
+    private function declareUnprocessable(LoggerInterface $logger): bool
+    {
+        if (false === $this->forgetOriginalFile()) {
+            $logger->log('Database not updated.');
+        }
+
+        return false;
+    }
+
     private function forgetOriginalFile(): bool
     {
         if (isset($this->row->filename_saved)) {
@@ -69,12 +82,8 @@ class Image extends BaseElement
             )
         ) {
             $logger->log("Exif image type not recognized for $path.");
-            // because the file is not recognizable for processing, we have to lose it
-            if (false === $this->forgetOriginalFile()) {
-                $logger->log('Database not updated.');
-            }
 
-            return false;
+            return $this->declareUnprocessable($logger);
         }
         $image_info = getimagesize($path);
         $width = $image_info[0];
@@ -94,6 +103,8 @@ class Image extends BaseElement
             } else {
                 $logger->log("Image too large for memory, needs $memory_needed_M.");
                 $logger->log("Current limit: $memory_limit_M.");
+
+                return $this->declareUnprocessable($logger);
             }
         }
         switch (true) {
@@ -119,7 +130,13 @@ class Image extends BaseElement
                 break;
             default:
                 $this->addError("Image type $type cannot be processed.");
-                return false;
+
+                return $this->declareUnprocessable($logger);
+        }
+        if (false === $image) {
+            $this->addError("Image $path not returned by imagecreatefrom[...].");
+
+            return $this->declareUnprocessable($logger);
         }
         $logger->log(sprintf('Loaded %s image in memory.', $data['extension']));
         // rotate and flip if necessary @since 0.11.0
