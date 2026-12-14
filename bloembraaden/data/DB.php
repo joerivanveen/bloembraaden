@@ -1387,14 +1387,14 @@ class DB extends Base
             $statement = $this->conn->prepare(
                 "SELECT el.*, x.o FROM cms_$linked_type_name el 
                 INNER JOIN $link_table x ON x.sub_{$linked_type_name}_id = el.{$linked_type_name}_id 
-                WHERE x.{$peat_type_name}_id = :id AND el.deleted = FALSE AND x.deleted = FALSE ORDER BY x.o $paging;"
+                WHERE x.{$peat_type_name}_id = :id AND el.instance_id = :instance_id AND el.deleted = FALSE AND x.deleted = FALSE ORDER BY x.o $paging;"
             );
         } elseif ('cross_child' === $relation) {
             $link_table = "cms_{$peat_type_name}_x_$linked_type_name";
             $statement = $this->conn->prepare(
                 "SELECT el.*, x.sub_o FROM cms_$linked_type_name el 
                 INNER JOIN $link_table x ON x.{$linked_type_name}_id = el.{$linked_type_name}_id 
-                WHERE x.sub_{$peat_type_name}_id = :id AND el.deleted = FALSE AND x.deleted = FALSE ORDER BY x.sub_o $paging;"
+                WHERE x.sub_{$peat_type_name}_id = :id AND el.instance_id = :instance_id AND el.deleted = FALSE AND x.deleted = FALSE ORDER BY x.sub_o $paging;"
             );
             // direct relations: eg type = product, linked_type = variant, relation = direct_parent
         } elseif ('direct_parent' === $relation) { // get the e-commerce element this table is a direct parent of
@@ -1409,18 +1409,19 @@ class DB extends Base
             }
             $statement = $this->conn->prepare(
                 "SELECT el.* FROM cms_{$linked_type_name} el 
-                WHERE el.{$peat_type_name}_id = :id AND el.deleted = FALSE $sorting $paging;"
+                WHERE el.{$peat_type_name}_id = :id AND el.instance_id = :instance_id AND el.deleted = FALSE $sorting $paging;"
             );
         } elseif ('direct_child' === $relation) { // relation must be direct_child
             $statement = $this->conn->prepare(
                 "SELECT el.* FROM cms_$linked_type_name el 
                 INNER JOIN cms_$peat_type_name t ON t.{$linked_type_name}_id = el.{$linked_type_name}_id 
-                WHERE t.{$peat_type_name}_id = :id AND el.deleted = FALSE $paging;"
+                WHERE t.{$peat_type_name}_id = :id AND el.instance_id = :instance_id AND el.deleted = FALSE $paging;"
             );
         } else {
-            $statement = 'SELECT :id;';
+            $statement = 'SELECT :id, :instance_id;';
         }
         $statement->bindValue(':id', $id);
+        $statement->bindValue(':instance_id', Setup::$instance_id);
         $statement->execute();
         $rows = $statement->fetchAll(5);
         $statement = null;

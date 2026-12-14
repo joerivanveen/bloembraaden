@@ -1313,7 +1313,15 @@ class Handler extends BaseLogic
                                     }
                                 } elseif ('admin_linkable_link' === $action) {
                                     $unlink = (true === isset($post_data->unlink) && true === $post_data->unlink);
-                                    if ($element->link($post_data->sub_element, $post_data->sub_id, $unlink)) {
+                                    $sub_type = new Type($post_data->sub_element);
+                                    $sub_element = $sub_type->getElement()->fetchById((int)$post_data->sub_id);
+                                    if (null === $sub_element) {
+                                        $this->addError(sprintf('Sub element %s with id %s not found.', $post_data->sub_element, $post_data->sub_id));
+                                        $out = true;
+                                    } elseif (false === $admin->isRelatedElement($sub_element)) {
+                                        $this->addMessage('Security warning, after multiple warnings your account may be blocked.', 'warn');
+                                        $out = true;
+                                    } elseif ($element->link($post_data->sub_element, $post_data->sub_id, $unlink)) {
                                         $out = $element->getLinked();
                                     } else {
                                         $this->addError('Could not link that.');
@@ -1323,8 +1331,13 @@ class Handler extends BaseLogic
                                     $full_feedback = (false !== $post_data->full_feedback);
                                     $out = $element->orderLinked($post_data->linkable_type, $post_data->slug, $post_data->before_slug, $full_feedback);
                                 } elseif ('admin_x_value_link' === $action) {
-                                    // make the entry in x_value table :-)
-                                    if ($element->linkX((int)$post_data->property_id, (int)$post_data->property_value_id)) {
+                                    // we must make sure the property and property value are from the same instance as the admin
+                                    $property = (new Property())->fetchById((int)$post_data->property_id);
+                                    $property_value = (new PropertyValue())->fetchById((int)$post_data->property_value_id);
+                                    if (false === $admin->isRelatedElement($property) || false === $admin->isRelatedElement($property_value)) {
+                                        $this->addMessage('Security warning, after multiple warnings your account may be blocked.', 'warn');
+                                        $out = true;
+                                    } elseif ($element->linkX((int)$post_data->property_id, (int)$post_data->property_value_id)) {
                                         $out = $element->getLinked('x_value');
                                     } else {
                                         $this->addError('Property link error.');
@@ -1679,9 +1692,14 @@ class Handler extends BaseLogic
                                         if (in_array($row->type_name, array('file', 'image'))) { // update the existing element when file or image
                                             $el = $this->updateElement($row->type_name, $post_data, $row->id);
                                         } else { // make a new element and link it to this posted element (if possible)
-                                            $el = $this->createElement($default_type);
-                                            $el->update($post_data);
-                                            $el->link($row->type_name, $row->id);
+                                            $linked_el = (new Type($row->type_name))->getElement()->fetchById($row->id);
+                                            if (true === $admin->isRelatedElement($linked_el)) {
+                                                $el = $this->createElement($default_type);
+                                                $el->update($post_data);
+                                                $el->link($row->type_name, $row->id);
+                                            } else {
+                                                $this->addMessage('Security warning, after multiple warnings your account may be blocked.', 'warn');
+                                            }
                                         }
                                     }
                                 }
