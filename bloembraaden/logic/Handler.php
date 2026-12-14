@@ -1552,7 +1552,7 @@ class Handler extends BaseLogic
                             }
                             //
                             if ($posted_column_name === 'domain') {
-                                $value = $posted_value;
+                                $value = strtolower($posted_value);
                                 if ($posted_table_name === '_instance'
                                     && ($instance->getDomain() === $value || $instance->getId() === (int)$posted_id)
                                 ) {
@@ -1560,7 +1560,7 @@ class Handler extends BaseLogic
                                         sprintf('Domain %1$s was blocked for instance %2$s.', $value, $posted_id),
                                         __('Domain cannot be updated.', 'peatcms'));
                                 } else { // validate the domain here
-                                    // test domain utf-8 characters: 百度.co (baidu.co)
+                                    // test domain utf-8 characters: 百度.co (baidu.co) (xn--wxtr44c)
                                     if (function_exists('idn_to_ascii')) {
                                         $value = idn_to_ascii($value, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46);
                                     }
@@ -1575,6 +1575,8 @@ class Handler extends BaseLogic
                                             sprintf('Domain %1$s is already in use for another instance.', $value),
                                             __('Domain cannot be updated.', 'peatcms'));
                                     }
+                                    // save the normalized value
+                                    $update_arr['domain'] = $value;
                                 }
                             } elseif ($posted_table_name === '_template') {
                                 if ($posted_column_name === 'published') {
