@@ -24,17 +24,11 @@ class Admin extends BaseLogic
 
     public function isRelatedInstanceId(int $instance_id): bool
     {
-        // TODO expand this with the client functionality
         // if this admin has an instance_id, check if the element belongs to it
         if (($my_instance_id = $this->row->instance_id) === $instance_id) return true;
-        // if the admins instance_id = 0 it's related to any instance belonging to its client
-        if ($my_instance_id === 0 && $this->row->client_id > 0) {
-            if ($arr = $this->getClient()->getInstances()) {
-                foreach ($arr as $index => $obj) {
-                    if ($obj->getId() === $instance_id) return true;
-                }
-            }
-        }
+        // if the admins instance_id = 0 it can update the current instance
+        if (0 === $my_instance_id && Setup::$instance_id === $instance_id) return true;
+
         $this->addMessage(__('Security warning, after multiple warnings your account may be blocked.', 'peatcms'), 'warn');
 
         return false;
@@ -49,9 +43,9 @@ class Admin extends BaseLogic
     {
         $allowed = false;
         if ($row = db()->selectRow($table_name, $id)) {
-            if (isset($row->instance_id)) {
+            if (true === isset($row->instance_id)) {
                 $allowed = $this->isRelatedInstanceId($row->instance_id);
-            } elseif (isset($row->property_id)) {
+            } elseif (true === isset($row->property_id)) {
                 $allowed = $this->isRelatedElement((new Property())->fetchById($row->property_id));
             }
         }

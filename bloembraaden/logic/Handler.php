@@ -1024,6 +1024,7 @@ class Handler extends BaseLogic
                             if (($element = $this->getElementById($post_data->element, $post_data->id))) {
                                 if (true === $admin->isRelatedElement($element)
                                     && true === $admin->mayUpdateColumn($element->getType()->tableName(), (string)$post_data->column_name)
+                                    && true === $admin->canDo('update_element', $element->getType()->tableName(), $post_data->id)
                                 ) {
                                     // @since 0.8.19 check the prices
                                     if (in_array($post_data->column_name, array('price', 'price_from'))) {

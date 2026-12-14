@@ -85,9 +85,10 @@ class BaseElement extends BaseLogic implements Element
         // for product_id update the serie_id, for serie_id update the brand_id
         // setup data array for chainParents
         $arr = array($column_name => $column_value);
+        $instance_id = Setup::$instance_id;
         if (true === isset($arr['product_id'])) {
             if (null !== ($tmp = db()->fetchElementRow(new Type('product'), $column_value))) {
-                if ($serie_id = $tmp->serie_id) {
+                if (($serie_id = $tmp->serie_id) && $tmp->instance_id === $instance_id) {
                     $arr = array_merge($arr, array('serie_id' => $serie_id));
                 } else {
                     $this->addMessage(sprintf(__('%1$s not set for this %2$s.', 'peatcms'), 'Series', 'product'), 'warn');
@@ -98,7 +99,7 @@ class BaseElement extends BaseLogic implements Element
         }
         if (true === isset($arr['serie_id'])) {
             if (null !== ($tmp = db()->fetchElementRow(new Type('serie'), $arr['serie_id']))) {
-                if ($brand_id = $tmp->brand_id) {
+                if (($brand_id = $tmp->brand_id) && $tmp->instance_id === $instance_id) {
                     $arr = array_merge($arr, array('brand_id' => $brand_id));
                 } else {
                     $this->addMessage(sprintf(__('%1$s not set for this %2$s.', 'peatcms'), 'Brand', 'series'), 'warn');
