@@ -1736,6 +1736,11 @@ class DB extends Base
             //$order_rows = $this->fetchShoppingListRows($shoppinglist_id); (already in if-clause)
             foreach ($order_rows as $index => $row) {
                 $quantity = $row->quantity;
+                if (0 > $quantity) $this->handleErrorAndStop(sprintf('DB->placeOrder: quantity %s for row %s is not valid.', $quantity, $row->shoppinglist_row_id), __('Negative quantities are not allowed.', 'peatcms'));
+                if (0 === $quantity) {
+                    unset($order_rows[$index]);
+                    continue;
+                }
                 $variant_row = $this->fetchElementRow(new Type('variant'), $row->variant_id);
                 $vat_row = $vat_categories[$variant_row->vat_category_id] ?? $vat_categories[0] ?? 0;
                 $vat_percentage = Help::asFloat($vat_row->percentage);

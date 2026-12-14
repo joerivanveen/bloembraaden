@@ -2085,8 +2085,8 @@ class Handler extends BaseLogic
 
             return false;
         }
-        // get the quantity (defaults to 1)
-        $quantity = (isset($data->quantity) ? Help::asInteger($data->quantity, 1) : 1);
+        // get the quantity (defaults to 1, minimum 0)
+        $quantity = max(0, (true === isset($data->quantity) ? Help::asInteger($data->quantity, 1) : 1));
         // update list
         $variant = $this->getElementById('variant', $variant_id);
         $list = new Shoppinglist($list_name);
