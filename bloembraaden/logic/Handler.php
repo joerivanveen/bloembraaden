@@ -1321,7 +1321,7 @@ class Handler extends BaseLogic
                                     } elseif (false === $admin->isRelatedElement($sub_element)) {
                                         $this->addMessage('Security warning, after multiple warnings your account may be blocked.', 'warn');
                                         $out = true;
-                                    } elseif ($element->link($post_data->sub_element, $post_data->sub_id, $unlink)) {
+                                    } elseif ($element->link($post_data->sub_element, $sub_element->getId(), $unlink)) {
                                         $out = $element->getLinked();
                                     } else {
                                         $this->addError('Could not link that.');

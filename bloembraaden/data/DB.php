@@ -4872,9 +4872,11 @@ class DB extends Base
         if ('page' === $element->getTypeName()) {
             // travel up the chain...
             $statement = $this->conn->prepare('
-                SELECT slug FROM cms_page_x_page x INNER JOIN cms_page p ON p.page_id = x.page_id WHERE sub_page_id = :id;
+                SELECT slug FROM cms_page_x_page x INNER JOIN cms_page p ON p.page_id = x.page_id
+                WHERE x.sub_page_id = :id AND p.instance_id = :instance_id;
             ');
             $statement->bindValue(':id', $element->getId());
+            $statement->bindValue(':instance_id', Setup::$instance_id);
             $statement->execute();
             if ($statement->rowCount() > 0) {
                 $rows = $statement->fetchAll(5);
