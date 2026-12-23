@@ -13,6 +13,7 @@ class Setup
 {
     public static bool $INSTALL, $VERBOSE, $NOT_IN_STOCK_CAN_BE_ORDERED, $NEWRELIC_RECORDS_BACKEND = false;
     public static int $instance_id, $DECIMAL_DIGITS, $SEARCH_CACHE_REFRESH_MINUTES, $SEARCH_CACHE_MAX_MINUTES, $FILTERED_CACHE_MAX_MINUTES, $REMEMBER_HISTORY_DAYS;
+    public static int $client_id = 0; // the client the current instance belongs to
     public static string $DECIMAL_SEPARATOR, $RADIX, $timezone, $THEDATE;
     public static string $VERSION, $UPLOADS, $INVOICE, $LOGFILE, $DBCACHE, $CDNROOT, $CDNPATH, $HASHKEY, $LOGFILE_STARTSWITH;
     public static string $PRESENTATION_INSTANCE, $INSTANCE_DOMAIN, $HOMEPAGE_SLUG, $MAX_MEMORY_LIMIT, $FRAME_ANCESTORS;
@@ -195,6 +196,7 @@ class Setup
     public static function loadInstanceSettings(Instance $I): void
     {
         self::$instance_id = $I->getId(); // this is necessary for DB to output the correct pages and products etc.
+        self::$client_id = $I->getClientId() ?? 0;
         self::$DECIMAL_SEPARATOR = (string)$I->getSetting('decimal_separator');
         self::$RADIX = (self::$DECIMAL_SEPARATOR === '.') ? ',' : '.';
         self::$DECIMAL_DIGITS = (int)$I->getSetting('decimal_digits');

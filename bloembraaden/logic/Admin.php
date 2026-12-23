@@ -24,10 +24,16 @@ class Admin extends BaseLogic
 
     public function isRelatedInstanceId(int $instance_id): bool
     {
-        // if this admin has an instance_id, check if the element belongs to it
-        if (($my_instance_id = $this->row->instance_id) === $instance_id) return true;
-        // if the admins instance_id = 0 it can update the current instance
-        if (0 === $my_instance_id && Setup::$instance_id === $instance_id) return true;
+        $my_instance_id = $this->row->instance_id;
+        if (0 < $instance_id) { // 0 is not an instance, e.g. the rows of other admins without an instance have that
+            // an admin with an instance_id is only related to that instance
+            if ($my_instance_id === $instance_id) return true;
+            // an admin with instance_id 0 is related to the current instance, when it belongs to their client
+            if (0 === $my_instance_id
+                && Setup::$instance_id === $instance_id
+                && 0 < Setup::$client_id && Setup::$client_id === $this->row->client_id
+            ) return true;
+        }
 
         $this->addMessage(__('Security warning, after multiple warnings your account may be blocked.', 'peatcms'), 'warn');
 
