@@ -1067,8 +1067,6 @@ class Handler extends BaseLogic
                                     db()->reCacheWithWarmup($path);
                                     $this->addMessage(__('Please allow 5 - 10 minutes for the element to disappear completely.', 'peatcms'));
                                 }
-                            } else {
-                                $this->addMessage('Security warning, after multiple warnings your account may be blocked.', 'warn');
                             }
                             unset($element);
                             $out = array('success' => $success);
@@ -1322,7 +1320,6 @@ class Handler extends BaseLogic
                                         $this->addError(sprintf('Sub element %s with id %s not found.', $post_data->sub_element, $post_data->sub_id));
                                         $out = true;
                                     } elseif (false === $admin->isRelatedElement($sub_element)) {
-                                        $this->addMessage('Security warning, after multiple warnings your account may be blocked.', 'warn');
                                         $out = true;
                                     } elseif ($element->link($post_data->sub_element, $sub_element->getId(), $unlink)) {
                                         $out = $element->getLinked();
@@ -1338,7 +1335,6 @@ class Handler extends BaseLogic
                                     $property = (new Property())->fetchById((int)$post_data->property_id);
                                     $property_value = (new PropertyValue())->fetchById((int)$post_data->property_value_id);
                                     if (false === $admin->isRelatedElement($property) || false === $admin->isRelatedElement($property_value)) {
-                                        $this->addMessage('Security warning, after multiple warnings your account may be blocked.', 'warn');
                                         $out = true;
                                     } elseif ($element->linkX((int)$post_data->property_id, (int)$post_data->property_value_id)) {
                                         $out = $element->getLinked('x_value');
@@ -1362,7 +1358,6 @@ class Handler extends BaseLogic
                                         $property_id = $post_data->property_id;
                                         $property = (new Property())->fetchById($property_id);
                                         if (false === $admin->isRelatedElement($property)) {
-                                            $this->addMessage('Security warning, after multiple warnings your account may be blocked.', 'warn');
                                             $out = true;
                                         } elseif (($property_value_id = db()->insertElement(new Type('property_value'), array(
                                             'title' => $title,
@@ -1402,7 +1397,6 @@ class Handler extends BaseLogic
                                     }
                                 }
                             } else {
-                                $this->addMessage('Security warning, after multiple warnings your account may be blocked.', 'warn');
                                 $out = true;
                             }
                         } else {
@@ -1711,8 +1705,6 @@ class Handler extends BaseLogic
                                                 $el = $this->createElement($default_type);
                                                 $el->update($post_data);
                                                 $el->link($row->type_name, $row->id);
-                                            } else {
-                                                $this->addMessage('Security warning, after multiple warnings your account may be blocked.', 'warn');
                                             }
                                         }
                                     }

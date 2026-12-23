@@ -34,9 +34,13 @@ class Admin extends BaseLogic
         return false;
     }
 
-    public function isRelatedElement(BaseElement $element): bool
+    /**
+     * @param BaseElement|null $element null (e.g. from fetchById) is never related
+     * @return bool
+     */
+    public function isRelatedElement(?BaseElement $element): bool
     {
-        return ($this->isRelatedInstanceId($element->getInstanceId()));
+        return null !== $element && $this->isRelatedInstanceId($element->getInstanceId());
     }
 
     public function canDo(string $action, string $table_name, $id): bool
