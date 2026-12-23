@@ -2188,19 +2188,21 @@ function PEATCMS_admin() {
             if (data.hasOwnProperty('table_name') && data.table_name === '_instance') {
                 self.instance = data;
 
-                // Toggles (may) use instance, so we moved them here
-                function enhanceToggles() {
+                // these need the current instance, so they are called here
+                function enhanceAdminPage() {
                     CMS_admin.enhanceToggle(document.querySelectorAll('#PEATCMS_admin_page .toggle_button'));
+                    CMS_admin.disableForOtherInstances(document);
                 }
 
                 if (PEAT.document_status >= PEAT.status_codes.ready) {
-                    enhanceToggles();
+                    enhanceAdminPage();
                 }
-                document.addEventListener('peatcms.document_ready', enhanceToggles);
+                document.addEventListener('peatcms.document_ready', enhanceAdminPage);
                 document.addEventListener('peatcms.progressive_ready', function (e) {
                     const detail = e.detail, parent_element = e.target.parentNode;
                     if (detail.hasOwnProperty('slug')) {
                         CMS_admin.enhanceToggle(parent_element.querySelectorAll('.toggle_button'));
+                        CMS_admin.disableForOtherInstances(parent_element);
                     }
                 });
             } else {
@@ -2999,6 +3001,24 @@ PEATCMS_admin.prototype.enhanceToggle = function (elements) {
                 toggle(this.parentNode.parentNode);
             }
         }
+    });
+}
+
+/**
+ * Settings can only be changed on the instance itself, except the main domain: that can only be changed from another
+ * instance. This is just to make it clear in the interface, the server checks it as well.
+ * @param {Document|Element} root
+ */
+PEATCMS_admin.prototype.disableForOtherInstances = function (root) {
+    const current_id = this.instance.instance_id;
+    root.querySelectorAll('[data-only_on_instance] .PEATCMS_editable').forEach(function (el) {
+        const instance_id = parseInt(el.closest('[data-only_on_instance]').getAttribute('data-only_on_instance')),
+            from_other = el.hasAttribute('data-only_from_other_instance');
+        if (from_other === (instance_id !== current_id)) return; // can be changed here
+        el.disabled = true;
+        el.title = from_other
+            ? __('Log in on another instance to change this')
+            : __('Log in on this instance to change this');
     });
 }
 

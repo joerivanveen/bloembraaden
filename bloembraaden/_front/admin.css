@@ -1294,6 +1294,12 @@ body .PEATCMS_admin .peatcms-link:focus {
     min-width: 120px;
 }
 
+#PEATCMS_admin_page .PEATCMS_editable:disabled,
+#PEATCMS_admin_page .PEATCMS_editable:disabled + label {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
 .PEATCMS_admin .text-security,
 #PEATCMS_admin_page .text-security {
     -webkit-text-security: disc;
