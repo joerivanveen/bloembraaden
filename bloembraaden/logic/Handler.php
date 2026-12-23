@@ -1869,7 +1869,10 @@ class Handler extends BaseLogic
             }
             // security: check access
             if (true === isset($element_row->instance_id) && $element_row->instance_id !== Setup::$instance_id) {
-                if (false === Help::$session->getAdmin()->isRelatedInstanceId($element_row->instance_id)) {
+                // admins may always see their own page, which has instance_id 0 for admins that do not belong to an instance
+                if (false === ('admin' === $type_name && $element_row->id === Help::$session->getAdmin()->getId())
+                    && false === Help::$session->getAdmin()->isRelatedInstanceId($element_row->instance_id)
+                ) {
                     $this->handleErrorAndStop(
                         sprintf('admin %1$s tried to access %2$s (instance_id %3$s).',
                             Help::$session->getAdmin()->getId(),
