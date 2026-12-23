@@ -2266,7 +2266,8 @@ class DB extends Base
         $statement = $this->conn->prepare("
             SELECT *, {$type_name}_id AS id, 'cms_$type_name' AS table_name FROM cms_$type_name c 
             WHERE NOT EXISTS(SELECT FROM _ci_ai WHERE type_name = '$type_name' AND id = c.{$type_name}_id) 
-            AND deleted = FALSE LIMIT $limit;
+            AND EXISTS (SELECT 1 FROM _instance i WHERE i.instance_id = c.instance_id AND i.deleted = FALSE)
+            AND deleted = FALSE ORDER BY instance_id LIMIT $limit;
         ");
         $statement->execute();
         $rows = $statement->fetchAll(5);

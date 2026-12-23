@@ -527,6 +527,7 @@ switch ($interval) {
         foreach ($db::TYPES_WITH_CI_AI as $index => $type_name) {
             $rows = $db->fetchElementsMissingCiAi($type_name, $limit);
             foreach ($rows as $row_index => $row) {
+                Setup::loadInstanceSettingsFor($row->instance_id); // linked elements are fetched for the current instance
                 $element = (new Type($type_name))->getElement($row);
                 echo $element->getSlug();
                 echo $db->updateSearchIndex($element) ? "\tOK" : "\tFAIL";
