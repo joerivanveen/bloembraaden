@@ -284,13 +284,13 @@ PEATCMS_actor.prototype.create_as_numeric = function (column) {
             el.classList.remove('peatcms_loading');
             if (el.options[1]) {
                 if (self.server_value === 0 || false === option_value_exists) { // select first one by default
-                    self.changedTo(el.options[1].value);
+                    self.changedTo(parseInt(el.options[1].value));
                 }
                 el.options[0].remove(); // remove nonsense option
             }
         });
         el.addEventListener('change', function () {
-            self.changedTo(this.options[this.selectedIndex].value);
+            self.changedTo(parseInt(this.options[this.selectedIndex].value));
         });
         return el;
     } else if ('quantity_in_stock' === column_name) {
@@ -1683,7 +1683,9 @@ PEATCMS_history.prototype.displayLine = function (line) {
  */
 PEATCMS_history.prototype.restore = function (entry) {
     const column_name = entry.table_column,
-        previous = entry.previous;
+        previous = entry.previous,
+        // history values are strings, ids must be sent as int (some _id columns are really text, e.g. google_tracking_id)
+        value = ('_id' === column_name.slice(-3) && /^\d+$/.test(previous)) ? parseInt(previous) : previous;
     if (false === confirm(`Restore ${column_name} to the previous value?\n\n${previous.length > 200 ? `${previous.slice(0, 197)}...` : previous}`)) return;
     // when opened from the edit screen, update like the edit screen does, so its fields show the restored value too
     if (null !== this.element) {
@@ -1693,7 +1695,7 @@ PEATCMS_history.prototype.restore = function (entry) {
             'element': element.getElementName(),
             'id': element.getElementId(),
             'column_name': column_name,
-            'column_value': previous
+            'column_value': value
         }, function (data) {
             if (data.hasOwnProperty(column_name)) {
                 element.set(data); // updates the edit fields and refreshes the page
@@ -1707,7 +1709,7 @@ PEATCMS_history.prototype.restore = function (entry) {
         'table_name': entry.table_name,
         'column_name': column_name,
         'id': entry.key,
-        'value': previous
+        'value': value
     }, function (data) {
         if (data.hasOwnProperty(column_name)) {
             NAV.refresh(); // show the restored value in the page

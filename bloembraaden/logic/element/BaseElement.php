@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace Bloembraaden;
 class BaseElement extends BaseLogic implements Element
 {
+    /** Columns that refer to a parent element, in order of the chain */
+    public const PARENT_COLUMNS = array('product_id', 'serie_id', 'brand_id');
     // $row, $template_pointer, $type_name, defined in BaseLogic
     protected array $properties;
     protected \stdClass $linked_types;
@@ -54,8 +56,14 @@ class BaseElement extends BaseLogic implements Element
     {
         $peat_type = $this->getType();
         foreach ($data as $column_name => $column_value) {
-            if (false === is_int($column_value)) continue; // all the referencing tables go by (int) id
-            $data = array_merge($data, $this->updateRef($column_name, $column_value, $peat_type));
+            if (false === in_array($column_name, self::PARENT_COLUMNS, true)) continue;
+            // ids must be int, a numeric string would be saved by Table without being checked here
+            if (false === is_int($column_value) || null === ($arr = $this->updateRef($column_name, $column_value))) {
+                $this->addError(sprintf('Refused %1$s %2$s, not an id in this instance', $column_name, var_export($column_value, true)));
+
+                return false;
+            }
+            $data = array_merge($data, $arr);
         }
         if (true === db()->updateElement($peat_type, $data, $this->getId())) {
             // get a fresh row straight from the database, if that fails, the element is deleted, or otherwise gone
@@ -80,32 +88,38 @@ class BaseElement extends BaseLogic implements Element
         return $this->update(array('deleted' => true));
     }
 
-    public function updateRef(string $column_name, int $column_value, Type $peat_type): array
+    /**
+     * For product_id also update the serie_id, for serie_id also update the brand_id
+     *
+     * @param string $column_name one of self::PARENT_COLUMNS
+     * @param int $column_value id of the parent, 0 for no parent
+     * @return array|null the columns to update, or null when the parent is not found in the current instance
+     */
+    public function updateRef(string $column_name, int $column_value): ?array
     {
-        // for product_id update the serie_id, for serie_id update the brand_id
-        // setup data array for chainParents
         $arr = array($column_name => $column_value);
-        $instance_id = Setup::$instance_id;
-        if (true === isset($arr['product_id'])) {
-            if (null !== ($tmp = db()->fetchElementRow(new Type('product'), $column_value))) {
-                if (($serie_id = $tmp->serie_id) && $tmp->instance_id === $instance_id) {
-                    $arr = array_merge($arr, array('serie_id' => $serie_id));
-                } else {
-                    $this->addMessage(sprintf(__('%1$s not set for this %2$s.', 'peatcms'), 'Series', 'product'), 'warn');
-                }
-            } else {
-                $this->addError(sprintf('Parent chain update fail for product_id %s', $column_value));
+        if (0 === $column_value) return $arr; // no parent
+        // fetchElementRow only returns elements of the current instance
+        $type = new Type(substr($column_name, 0, -3)); // remove _id to get type name
+        if (null === ($parent = db()->fetchElementRow($type, $column_value))) return null;
+        if ('product_id' === $column_name) {
+            if (0 === ($serie_id = $parent->serie_id)) {
+                $this->addMessage(sprintf(__('%1$s not set for this %2$s.', 'peatcms'), 'Series', 'product'), 'warn');
+
+                return $arr;
             }
+            if (null === ($parent = db()->fetchElementRow(new Type('serie'), $serie_id))) {
+                $this->addError(sprintf('Parent chain update fail for serie_id %s', $serie_id));
+
+                return $arr;
+            }
+            $arr['serie_id'] = $serie_id;
         }
-        if (true === isset($arr['serie_id'])) {
-            if (null !== ($tmp = db()->fetchElementRow(new Type('serie'), $arr['serie_id']))) {
-                if (($brand_id = $tmp->brand_id) && $tmp->instance_id === $instance_id) {
-                    $arr = array_merge($arr, array('brand_id' => $brand_id));
-                } else {
-                    $this->addMessage(sprintf(__('%1$s not set for this %2$s.', 'peatcms'), 'Brand', 'series'), 'warn');
-                }
+        if ('brand_id' !== $column_name) { // $parent is the serie here
+            if (0 === ($brand_id = $parent->brand_id)) {
+                $this->addMessage(sprintf(__('%1$s not set for this %2$s.', 'peatcms'), 'Brand', 'series'), 'warn');
             } else {
-                $this->addError(sprintf('Parent chain update fail for serie_id %s', $arr['serie_id']));
+                $arr['brand_id'] = $brand_id;
             }
         }
 

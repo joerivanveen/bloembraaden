@@ -1612,11 +1612,22 @@ class Handler extends BaseLogic
                              * Generic column update statement
                              */
                             if (0 === count($update_arr)) {
-                                $this->addMessage(__('Update column failed.', 'peatcms'), 'error');
-                            } elseif (db()->updateColumns($posted_table_name, $update_arr, $posted_id)) {
+                                $success = false;
+                            } elseif (true === in_array($posted_column_name, BaseElement::PARENT_COLUMNS, true)
+                                && true === str_starts_with($posted_table_name, 'cms_')
+                            ) { // the element checks the parent id and updates the rest of the chain
+                                $element = $this->getElementById(substr($posted_table_name, 4), (int)$posted_id);
+                                $success = (null !== $element && true === $element->update($update_arr));
+                                unset($element);
+                            } else {
+                                $success = db()->updateColumns($posted_table_name, $update_arr, $posted_id);
+                                if (false === $success && null !== ($error = db()->getLastError())) {
+                                    $this->addError($error->getMessage());
+                                }
+                            }
+                            if (true === $success) {
                                 $out = db()->selectRow($posted_table_name, $posted_id);
                             } else {
-                                $this->addError(db()->getLastError()->getMessage());
                                 $this->addMessage(__('Update column failed.', 'peatcms'), 'error');
                             }
                             // check published for templates

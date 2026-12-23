@@ -93,6 +93,8 @@ class Admin extends BaseLogic
     {
         $allowed = (true === str_starts_with($table_name, 'cms_') || true === in_array($table_name, self::UPDATABLE_TABLES, true))
             && false === in_array($column_name, self::PROTECTED_COLUMNS, true)
+            // ids in crosslink tables are only set by the link actions, which check the elements
+            && false === (str_contains($table_name, '_x_') && str_ends_with($column_name, '_id'))
             && $column_name !== db()->getTableInfo($table_name)->getPrimaryKeyColumn()->getName();
         if (false === $allowed) {
             $this->addError(sprintf('Admin %1$s may not update %2$s.%3$s.', $this->getId(), $table_name, $column_name));
