@@ -391,6 +391,11 @@ class BaseElement extends BaseLogic implements Element
     {
         $table_name = "{$this->getType()->tableName()}_x_properties";
         $elements = $this->getLinked()['x_value'];
+        if (false === in_array($x_value_id, array_column($elements, 'x_value_id'), true)) {
+            $this->addError("x_value $x_value_id does not belong to {$this->getSlug()}");
+
+            return $this->refreshLinked('x_value');
+        }
         $keep_order = 1;
         foreach ($elements as $key => $element_row) {
             if (false === is_int($key)) continue;

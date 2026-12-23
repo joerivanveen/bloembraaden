@@ -1294,9 +1294,11 @@ class DB extends Base
             ) property_value_uses_x_value FROM $link_table x 
                 INNER JOIN cms_property p ON p.property_id = x.property_id 
                 INNER JOIN cms_property_value v ON v.property_value_id = x.property_value_id 
-            WHERE x.$id_column = :id AND v.deleted = FALSE AND x.deleted = FALSE ORDER BY x.o;
+            WHERE x.$id_column = :id AND p.instance_id = :instance_id AND v.instance_id = :instance_id 
+                AND v.deleted = FALSE AND x.deleted = FALSE ORDER BY x.o;
         ");
         $statement->bindValue(':id', $id);
+        $statement->bindValue(':instance_id', Setup::$instance_id);
         $statement->execute();
         $rows = $statement->fetchAll(5);
         $statement = null;
@@ -1347,9 +1349,11 @@ class DB extends Base
         }
         $statement = $this->conn->prepare("
             SELECT DISTINCT el.* FROM $x_table x INNER JOIN $table_name el ON el.$id_column = x.$id_column
-            WHERE x.$type_id_column = :id AND x.deleted = FALSE and el.deleted = FALSE $imploded_sub_queries $sorting;
+            WHERE x.$type_id_column = :id AND el.instance_id = :instance_id 
+                AND x.deleted = FALSE AND el.deleted = FALSE $imploded_sub_queries $sorting;
         ");
         $statement->bindValue(':id', $id);
+        $statement->bindValue(':instance_id', Setup::$instance_id);
         $statement->execute();
         //Help::addMessage(str_replace(':id', (string)$id, $statement->queryString), 'note');
         $rows = $statement->fetchAll(5);
