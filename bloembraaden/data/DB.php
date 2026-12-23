@@ -242,6 +242,7 @@ class DB extends Base
     /**
      * Check a given key, it returns the information object when found, or null when not, which means it has expired or never existed
      * this also removes the key thereby invalidating any requests with this key for the foreseeable future
+     * a key only works for the instance that put it in the locker
      * @param string $key
      * @return \stdClass|null stdClass holding instance_id and info object, or null
      * @since 0.7.2
@@ -249,8 +250,9 @@ class DB extends Base
     public function emptyLocker(string $key): ?\stdClass
     {
         $statement = $this->conn->prepare(
-            'SELECT information, instance_id FROM _locker WHERE key = :key AND valid_until > NOW();');
+            'SELECT information, instance_id FROM _locker WHERE key = :key AND instance_id = :instance_id AND valid_until > NOW();');
         $statement->bindValue(':key', $key);
+        $statement->bindValue(':instance_id', Setup::$instance_id);
         $statement->execute();
         if ($statement->rowCount() === 1) {
             $row = $statement->fetchAll(5)[0];

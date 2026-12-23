@@ -793,27 +793,15 @@ class Handler extends BaseLogic
                                     // if it’s indeed an account, update the password
                                     // (since the code proves the email address is read by the owner)
                                     if (false === db()->updateUserPassword($email_address, Help::passwordHash($password))) {
-                                        // @since 0.31.0 the highest admin can also reset their password like this, for when the hashkey changes
-                                        // note that this does not work when their email address is also a user.
-                                        if (1 === count(($admin_rows = db()->fetchElementRowsWhere(
-                                                new Type('admin'),
-                                                array('email' => $email_address, 'instance_id' => 0)
-                                            )))) {
-                                            if (true === db()->updateElement(new Type('admin'), array('password_hash' => Help::passwordHash($password)), $admin_rows[0]->id)) {
-                                                $this->addMessage(__('Admin password updated.', 'peatcms'), 'note');
-                                                $out['success'] = true;
-                                            } else {
-                                                $this->addError('Failed updating (admin) password.');
-                                            }
-                                        } else {
-                                            // create an account then...
-                                            $this->action = 'account_create';
-                                            $this->Act();
-                                        }
+                                        // create an account then...
+                                        $this->action = 'account_create';
+                                        $this->Act();
                                     } else {
                                         $this->addMessage(__('Password updated.', 'peatcms'), 'note');
                                         $out['success'] = true;
                                         if (true === Help::$session->login($email_address, $password, false)) {
+                                            // someone else may be logged in with the old password
+                                            db()->deleteSessionsForUser(Help::$session->getUser()->getId(), Help::$session->getId());
                                             $this->addMessage(__('Login successful.', 'peatcms'), 'log');
                                             $out = array(
                                                 'success' => true,
