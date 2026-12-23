@@ -49,11 +49,19 @@ class Admin extends BaseLogic
         return null !== $element && $this->isRelatedInstanceId($element->getInstanceId());
     }
 
-    public function canDo(string $action, string $table_name, $id): bool
+    public function canDo(string $action, string $table_name, $id, ?string $column_name = null): bool
     {
         $allowed = false;
         if ($row = db()->selectRow($table_name, $id)) {
-            if (true === isset($row->instance_id)) {
+            if ('update_column' === $action && '_instance' === $table_name && 'domain' === $column_name
+                && 0 === $this->row->instance_id
+                && 0 < $row->client_id && $row->client_id === $this->row->client_id
+                && false === $row->deleted
+            ) {
+                // the only thing that can be changed from another instance (of the same client), because you cannot
+                // log in on an instance that has no working domain yet, NOTE update_column also asks for the password
+                $allowed = true;
+            } elseif (true === isset($row->instance_id)) {
                 $allowed = $this->isRelatedInstanceId($row->instance_id);
             } elseif (true === isset($row->property_id)) {
                 $allowed = $this->isRelatedElement((new Property())->fetchById($row->property_id));

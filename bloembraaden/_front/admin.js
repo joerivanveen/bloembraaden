@@ -1223,7 +1223,9 @@ PEATCMS_column_updater.prototype.update = function (value) {
     this.reflectChanged();
     this.DOMElement.classList.add('peatcms_loading');
     // send password challenge for certain columns
-    if (['password', 'email'].includes(this.column_name) && value !== '') {
+    if ((['password', 'email'].includes(this.column_name) && value !== '')
+        || ('domain' === this.column_name && '_instance' === this.table_name)
+    ) {
         this.addPasswordChallenge(data, this.updateColumn.bind(this));
     } else {
         this.updateColumn(data);

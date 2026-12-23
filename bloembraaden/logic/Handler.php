@@ -1503,7 +1503,7 @@ class Handler extends BaseLogic
                         // security check: the column must be updatable, and the row must belong to the admin
                         if (true === isset($post_data->table_name, $post_data->column_name, $post_data->id)
                             && true === $admin->mayUpdateColumn((string)$post_data->table_name, (string)$post_data->column_name)
-                            && true === $admin->canDo($action, $post_data->table_name, $post_data->id)
+                            && true === $admin->canDo($action, $post_data->table_name, $post_data->id, (string)$post_data->column_name)
                         ) {
                             $posted_column_name = $post_data->column_name;
                             $posted_table_name = $post_data->table_name;
@@ -1558,6 +1558,12 @@ class Handler extends BaseLogic
                                     $this->handleErrorAndStop(
                                         sprintf('Domain %1$s was blocked for instance %2$s.', $value, $posted_id),
                                         __('Domain cannot be updated.', 'peatcms'));
+                                } elseif ($posted_table_name === '_instance'
+                                    && (false === isset($post_data->password_challenge)
+                                        || false === $admin->checkPassword((string)$post_data->password_challenge))
+                                ) {
+                                    Help::addMessage(__('Password challenge failed.', 'peatcms'), 'error');
+                                    $update_arr = array(); // do not update without current password
                                 } else { // validate the domain here
                                     // test domain utf-8 characters: 百度.co (baidu.co) (xn--wxtr44c)
                                     if (function_exists('idn_to_ascii')) {
