@@ -1098,6 +1098,8 @@ class Handler extends BaseLogic
                         $element = $this->getElementById($post_data->element, (int)$post_data->id);
                         if (null === $element) {
                             $this->addMessage(__('Element not found.', 'peatcms'), 'error');
+                        } elseif (false === $admin->isRelatedElement($element)) {
+                            $out = true; // isRelatedElement already shows the security warning
                         } else {
                             $element_title = $element->row->title;
                             // if there is a linked element (probably file or image), update the title and slug
