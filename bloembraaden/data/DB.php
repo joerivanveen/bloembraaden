@@ -3418,6 +3418,7 @@ class DB extends Base
     public function insertUserAccount(string $email, string $password_hash): ?int
     {
         $email = mb_strtolower($email);
+        if (255 < strlen($email)) return null; // does not fit in the database
         if (false === $this->rowExists('_user', array(
                 'email' => $email,
                 'is_account' => true,
@@ -4029,10 +4030,7 @@ class DB extends Base
         $columns['names'][] = "{$table_info->getIdColumn()} AS id"; // always get the id of the table, as ->id
         $columns['names'][] = "'$table_name' AS table_name"; // always return the table_name as well
         $where = $table->formatColumnsAndData($where);
-        // @since 0.7.9 source of potential bugs, the changing of a where clause, will cause a fatal error from now on
-        if (0 !== count($where['discarded'])) {
-            $this->handleErrorAndStop('->fetchRows discarded columns in where clause.');
-        }
+        $this->stopWhenDiscarded($where, 'fetchRows');
         // build the query
         ob_start();
         echo 'SELECT ';
@@ -4288,6 +4286,7 @@ class DB extends Base
         $table = new Table($table_info);
         $key_column_name = $table_info->getPrimaryKeyColumn()->getName();
         $where = $table->formatColumnsAndData($where, true);
+        $this->stopWhenDiscarded($where, 'updateRowsWhereAndReturnKeys');
         $where_statement = implode(' AND ', $where['parameterized']);
         if ('' !== $where_statement) $where_statement = "WHERE $where_statement";
         $statement = $this->conn->prepare("SELECT $key_column_name as id FROM $table_name $where_statement;");
@@ -4379,10 +4378,25 @@ class DB extends Base
         return true;
     }
 
+    /**
+     * Leaving out a condition makes a statement match more rows than intended, so that is always fatal
+     *
+     * @param array $where as returned by Table->formatColumnsAndData()
+     * @param string $method name of the calling method, for the log
+     * @return void
+     */
+    private function stopWhenDiscarded(array $where, string $method): void
+    {
+        if (0 !== count($where['discarded'])) {
+            $this->handleErrorAndStop("->$method discarded columns in where clause.");
+        }
+    }
+
     public function rowExists(string $table_name, array $where): bool
     {
         $table = new Table($this->getTableInfo($table_name)); // throws fatal error when table_name is wrong
         $where = $table->formatColumnsAndData($where, true);
+        $this->stopWhenDiscarded($where, 'rowExists');
         $where_string = implode(' AND ', $where['parameterized']);
         $statement = $this->conn->prepare("SELECT EXISTS(SELECT 1 FROM $table_name WHERE $where_string);");
         $statement->execute($where['values']);

@@ -730,6 +730,7 @@ class Handler extends BaseLogic
                     if (true === Help::turnstileVerify($instance, $post_data)) {
                         if (true === isset($post_data->email)
                             && false !== filter_var(($email_address = (string)$post_data->email), FILTER_VALIDATE_EMAIL)
+                            && 255 >= strlen($email_address) // must fit in the database
                         ) {
                             // keep the original for the redirect urls / messages, use escaped values in the mail
                             $posted = clone $post_data;
