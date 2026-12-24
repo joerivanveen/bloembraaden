@@ -1747,7 +1747,7 @@ class DB extends Base
             //$order_rows = $this->fetchShoppingListRows($shoppinglist_id); (already in if-clause)
             foreach ($order_rows as $index => $row) {
                 $quantity = $row->quantity;
-                if (0 > $quantity) $this->handleErrorAndStop(sprintf('DB->placeOrder: quantity %s for row %s is not valid.', $quantity, $row->shoppinglist_row_id), __('Negative quantities are not allowed.', 'peatcms'));
+                if (0 > $quantity) $this->handleErrorAndStop(sprintf('DB->placeOrder: quantity %s for item %s is not valid.', $quantity, $row->variant_id), __('Negative quantities are not allowed.', 'peatcms'));
                 if (0 === $quantity) {
                     unset($order_rows[$index]);
                     continue;
