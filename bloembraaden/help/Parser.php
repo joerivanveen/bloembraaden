@@ -221,7 +221,7 @@ class Parser extends Base
     width=\"{{width_medium}}\" height=\"{{height_medium}}\" class=\"{{css_class|clean}} $css_classes\"
     alt=\"{{excerpt_parsed|clean}}\" title=\"{{title|clean}}\"/>{{description_parsed:<figcaption>::value::</figcaption>}}</figure>";
                         echo Template::renderSimply($this->images[$index], $image_html);
-                    } else {
+                    } elseif (false === array_key_exists($index, $this->images)) { // null means visitors cannot see it
                         $index++; // back to 1-based
                         echo '<p class="error">', sprintf(__('Image %d not found.', 'peatcms'), $index), '</p>';
                     }

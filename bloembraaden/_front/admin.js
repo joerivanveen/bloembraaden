@@ -2822,7 +2822,8 @@ PEATCMS_admin.prototype.edit = function (slug) {
         }
         slug = el.state.slug;
     }
-    new PEATCMS_element(slug, function (el) {
+    // __edit__ gets a fresh one including linked items that are not on the page, e.g. because they are offline
+    new PEATCMS_element(`${slug}/__edit__`, function (el) {
         const p = self.panels.get('sidebar'); // el = ‘self’, the PEATCMS_element
         if (el !== false) {
             //self.elements[slug] = el;

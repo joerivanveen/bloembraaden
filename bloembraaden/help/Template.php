@@ -481,8 +481,11 @@ class Template extends BaseLogic
 //                            var_dump($sub_template,$sub_html, $temp_remember_html);
 //                            die(' RI@$P%O$I#');
 //                        }
-                        // remove entirely if no content was added
-                        if ($sub_html === $temp_remember_html) {
+                        // remove entirely if no content was added, or when the list is empty and the template has no __row__:
+                        // then the template itself is the row, and would show one empty item
+                        if ($sub_html === $temp_remember_html
+                            || (0 === ($output_object['item_count'] ?? null) && false === isset($sub_template['__row__']) && false === isset($output_object['slug']))
+                        ) {
                             $sub_html = '';
                         } else {
                             $sub_html = $this->removeComplexTagsRemaining($sub_html);

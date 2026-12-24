@@ -1813,6 +1813,8 @@ class Handler extends BaseLogic
         // warmup does an update of the cache row (db()->cache handles this automatically) so the client never misses out
         if (true === $this->resolver->hasInstructions()) {
             $element = $this->resolver->getElement();
+            // the edit screen needs all the linked items, pages (in cache) only have the ones visitors can see
+            if (true === ADMIN && true === $this->resolver->hasInstruction('edit') && $element instanceof BaseElement) $element->includeHidden();
             $out = $element->getOutputObject();
             unset($element);
         } elseif (null === ($out = db()->cached($slug, $variant_page, true))) {

@@ -8,6 +8,8 @@ class BaseLogic extends Base
     protected ?\stdClass $row, $template_settings;
     protected object $template_pointer;
     protected string $type_name;
+    // linked elements by type in the order of the edit screen, with null for the ones visitors cannot see
+    protected array $linked_positions = array();
     // nested_level keeps track of how deep this element is stuck in the spaghetti, start at 1 (also set by first getOutput() )
     protected int $nested_level = 1, $nested_max = 2, $variant_page_size = 60, $variant_page_counter = 1;
     protected bool $nested_show_first_only = true;
@@ -78,8 +80,9 @@ class BaseLogic extends Base
             $row->type_name = $this->getType()->typeName();
             // fields title, excerpt, description and content need to be parsed
             $parser = new Parser();
-            if (true === isset($this->row->__images__)) $parser->setImages($this->row->__images__);
-            if (true === isset($this->row->__embeds__)) $parser->setEmbeds($this->row->__embeds__);
+            // texts refer to them by number, hidden ones must keep their place
+            $parser->setImages($this->linked_positions['image'] ?? $this->row->__images__ ?? array());
+            $parser->setEmbeds($this->linked_positions['embed'] ?? $this->row->__embeds__ ?? array());
             // the parsed sections must be present (can be '') for the template to correctly identify them for the element
             $row->excerpt_parsed = $parser->parse($row->excerpt ?? null);
             $row->description_parsed = $parser->parse($row->description ?? null);
@@ -273,11 +276,20 @@ class BaseLogic extends Base
      */
     public function canBeSeen(): bool
     {
-        if (true === isset($this->row->deleted) && true === $this->row->deleted) return false;
-        if (true === isset($this->row->online) && false === $this->row->online) return false;
+        return null === $this->row || self::rowCanBeSeen($this->row);
+    }
+
+    /**
+     * @param \stdClass $row the row of an element
+     * @return bool whether visitors may see it: not deleted, online and not published in the future
+     */
+    public static function rowCanBeSeen(\stdClass $row): bool
+    {
+        if (true === isset($row->deleted) && true === $row->deleted) return false;
+        if (true === isset($row->online) && false === $row->online) return false;
         // ATTENTION slightly duplicate code in BaseElement :-(
-        if (true === isset($this->row->date_published)
-            && false !== ($timestamp = strtotime($this->row->date_published))
+        if (true === isset($row->date_published)
+            && false !== ($timestamp = strtotime($row->date_published))
         ) {
             return ($timestamp <= Setup::getNow());
         }

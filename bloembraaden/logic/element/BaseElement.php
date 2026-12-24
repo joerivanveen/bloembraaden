@@ -9,6 +9,7 @@ class BaseElement extends BaseLogic implements Element
     // $row, $template_pointer, $type_name, defined in BaseLogic
     protected array $properties;
     protected \stdClass $linked_types;
+    private bool $include_hidden = false, $visible_only = false; // the second one is about the linked items in the row now
 
     public function __construct(?\stdClass $row = null)
     {
@@ -127,6 +128,16 @@ class BaseElement extends BaseLogic implements Element
     }
 
     /**
+     * Pages only contain linked items visitors can see, call this to have getOutput() include the others, for the edit screen
+     */
+    public function includeHidden(): void
+    {
+        $this->include_hidden = true;
+    }
+
+    /**
+     * Always returns all the linked items, including the ones visitors cannot see
+     *
      * @param string|null $element_name
      * @return array two-dimensional named array containing the plural tags (indexed array) by plural tag (e.g. __products__)
      */
@@ -148,8 +159,15 @@ class BaseElement extends BaseLogic implements Element
         return array();
     }
 
-    public function getLinkedTypes(): \stdClass
+    public function getLinkedTypes(bool $visible_only = false): \stdClass
     {
+        if ($visible_only !== $this->visible_only) { // what is in the row now cannot be used
+            foreach ($this->linked_types ?? array() as $type => $relation) {
+                unset($this->row->{"__{$type}s__"});
+            }
+            unset($this->linked_types);
+            $this->visible_only = $visible_only;
+        }
         if (false === isset($this->linked_types)) {
             $this->fetchLinked();
         }
@@ -226,9 +244,10 @@ class BaseElement extends BaseLogic implements Element
                                 $peat_type, $id, $linked_type, $this->variant_page_size, $this->variant_page_counter, $this->getProperties()
                             ))) {
                                 foreach ($tmp as $key => $row) {
+                                    if (false === self::rowCanBeSeen($row)) continue; // the edit screen does not show these
                                     $this->row->{$plural_tag}[] = $linked_type->getElement($row)->getOutput(1);
+                                    ++$this->row->{$plural_tag}['item_count'];
                                 }
-                                $this->row->{$plural_tag}['item_count'] = count($tmp);
                             }
                         }
                     }
@@ -241,22 +260,23 @@ class BaseElement extends BaseLogic implements Element
                 if (false === isset($this->row->{$plural_tag})) {
                     $this->row->{$plural_tag} = array('item_count' => 0); // 0 items until filled, so the template can check for it
                     if (($tmp = db()->fetchElementRowsLinked(
-                        $peat_type, $id, $linked_type, $relation, $this->variant_page_size, $this->variant_page_counter
+                        $peat_type, $id, $linked_type, $relation, $this->variant_page_size, $this->variant_page_counter, $this->visible_only
                     ))) {
-                        // in the deepest level, only display the first record (e.g. first image) when requested
-                        // NOTE use $this->nested_level to check for the loop or the one, not $nested_level
-                        if ($this->nested_level > 1 && true === $this->nested_show_first_only) {
-                            if (count($tmp) > 0) {
-                                $this->row->{$plural_tag}[] = $linked_type->getElement($tmp[0])->getOutput($nested_level);
-                                $this->row->{$plural_tag}['item_count'] = 1;
+                        $this->linked_positions[$linked_type_name] = array();
+                        foreach ($tmp as $key => $row) {
+                            if (true === $this->visible_only && false === self::rowCanBeSeen($row)) {
+                                $this->linked_positions[$linked_type_name][] = null;
+                                continue;
                             }
-                        } else {
-                            foreach ($tmp as $key => $row) {
-                                // linked items only one level deep, or else you create loops with elements
-                                // linking up and down cross relationships
-                                $this->row->{$plural_tag}[] = $linked_type->getElement($row)->getOutput($nested_level);
-                            }
-                            $this->row->{$plural_tag}['item_count'] = count($tmp);
+                            // linked items only one level deep, or else you create loops with elements
+                            // linking up and down cross relationships
+                            $linked = $linked_type->getElement($row)->getOutput($nested_level);
+                            $this->linked_positions[$linked_type_name][] = $linked;
+                            $this->row->{$plural_tag}[] = $linked;
+                            ++$this->row->{$plural_tag}['item_count'];
+                            // in the deepest level, only display the first record (e.g. first image) when requested
+                            // NOTE use $this->nested_level to check for the loop or the one, not $nested_level
+                            if ($this->nested_level > 1 && true === $this->nested_show_first_only) break;
                         }
                     }
                 }
@@ -450,7 +470,7 @@ class BaseElement extends BaseLogic implements Element
         // max nest level can be 1 or 2, 2 is slower but displays more in the linked elements, with tags present in the template
         if ($nest_level < $this->nested_max) {
             $this->nested_level = $nest_level + 1;
-            $linked_types = $this->getLinkedTypes();
+            $linked_types = $this->getLinkedTypes(false === $this->include_hidden);
             $this->row->linked_types = $linked_types;
             // from all the linked stuff, put the first one as default one (eg image:slug, image:description etc.)
             foreach ($linked_types as $table_name => $relation) {

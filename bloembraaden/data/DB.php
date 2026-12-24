@@ -625,7 +625,8 @@ class DB extends Base
      */
     public function findSpecialVariantResults(string $case, ?int $id = null): array
     {
-        if ('not_online' === $case) { // select only variants that are not online (for admins...)
+        if ('not_online' === $case) { // select only variants that are not online, for admins
+            if (false === defined('ADMIN') || false === ADMIN) return array();
             $statement = $this->conn->prepare("
                         SELECT title, slug, 'variant' AS type_name, variant_id AS id FROM cms_variant 
                         WHERE instance_id = :instance_id AND deleted = FALSE AND online = FALSE
@@ -1375,14 +1376,17 @@ class DB extends Base
      * @param string $relation
      * @param int $variant_page_size
      * @param int $variant_page
+     * @param bool $visible_only leave out variants visitors cannot see, because of paging, other types must be checked afterwards
      * @return array
      * @noinspection PhpTooManyParametersInspection
      */
-    public function fetchElementRowsLinked(Type $peat_type, int $id, Type $linked_type, string $relation, int $variant_page_size, int $variant_page): array
+    public function fetchElementRowsLinked(Type $peat_type, int $id, Type $linked_type, string $relation, int $variant_page_size, int $variant_page, bool $visible_only = false): array
     {
         $peat_type_name = $peat_type->typeName();
         $linked_type_name = $linked_type->typeName();
+        $conditions = 'el.deleted = FALSE';
         if ('variant' === $linked_type_name) {
+            if (true === $visible_only) $conditions = implode(' AND ', $this->visibleConditions($this->getTableInfo('cms_variant'), 'el.'));
             $offset = ($variant_page_size * ($variant_page - 1));
             $paging = " LIMIT $variant_page_size OFFSET $offset";
         } else {
@@ -1393,14 +1397,14 @@ class DB extends Base
             $statement = $this->conn->prepare(
                 "SELECT el.*, x.o FROM cms_$linked_type_name el 
                 INNER JOIN $link_table x ON x.sub_{$linked_type_name}_id = el.{$linked_type_name}_id 
-                WHERE x.{$peat_type_name}_id = :id AND el.instance_id = :instance_id AND el.deleted = FALSE AND x.deleted = FALSE ORDER BY x.o $paging;"
+                WHERE x.{$peat_type_name}_id = :id AND el.instance_id = :instance_id AND $conditions AND x.deleted = FALSE ORDER BY x.o $paging;"
             );
         } elseif ('cross_child' === $relation) {
             $link_table = "cms_{$peat_type_name}_x_$linked_type_name";
             $statement = $this->conn->prepare(
                 "SELECT el.*, x.sub_o FROM cms_$linked_type_name el 
                 INNER JOIN $link_table x ON x.{$linked_type_name}_id = el.{$linked_type_name}_id 
-                WHERE x.sub_{$peat_type_name}_id = :id AND el.instance_id = :instance_id AND el.deleted = FALSE AND x.deleted = FALSE ORDER BY x.sub_o $paging;"
+                WHERE x.sub_{$peat_type_name}_id = :id AND el.instance_id = :instance_id AND $conditions AND x.deleted = FALSE ORDER BY x.sub_o $paging;"
             );
             // direct relations: eg type = product, linked_type = variant, relation = direct_parent
         } elseif ('direct_parent' === $relation) { // get the e-commerce element this table is a direct parent of
@@ -1415,13 +1419,13 @@ class DB extends Base
             }
             $statement = $this->conn->prepare(
                 "SELECT el.* FROM cms_{$linked_type_name} el 
-                WHERE el.{$peat_type_name}_id = :id AND el.instance_id = :instance_id AND el.deleted = FALSE $sorting $paging;"
+                WHERE el.{$peat_type_name}_id = :id AND el.instance_id = :instance_id AND $conditions $sorting $paging;"
             );
         } elseif ('direct_child' === $relation) { // relation must be direct_child
             $statement = $this->conn->prepare(
                 "SELECT el.* FROM cms_$linked_type_name el 
                 INNER JOIN cms_$peat_type_name t ON t.{$linked_type_name}_id = el.{$linked_type_name}_id 
-                WHERE t.{$peat_type_name}_id = :id AND el.instance_id = :instance_id AND el.deleted = FALSE $paging;"
+                WHERE t.{$peat_type_name}_id = :id AND el.instance_id = :instance_id AND $conditions $paging;"
             );
         } else {
             $statement = 'SELECT :id, :instance_id;';
