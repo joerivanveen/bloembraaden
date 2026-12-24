@@ -1583,6 +1583,13 @@ class Handler extends BaseLogic
                                     // save the normalized value
                                     $update_arr['domain'] = $value;
                                 }
+                            } elseif ($posted_table_name === '_instance'
+                                && true === in_array($posted_column_name, Admin::MASTER_COLUMNS, true)
+                                && (false === isset($post_data->password_challenge)
+                                    || false === $admin->checkPassword((string)$post_data->password_challenge))
+                            ) {
+                                Help::addMessage(__('Password challenge failed.', 'peatcms'), 'error');
+                                $update_arr = array(); // do not update without current password
                             } elseif ($posted_table_name === '_template') {
                                 if ($posted_column_name === 'published') {
                                     $temp = new Template($posted_id, null);

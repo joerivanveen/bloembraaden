@@ -84,7 +84,8 @@ class Admin extends BaseLogic
 
     /**
      * Columns of _instance that only admins without an instance may update: all instances send mail through the same
-     * account, so an admin of one instance could otherwise send mail in the name of another
+     * account, so an admin of one instance could otherwise send mail in the name of another, NOTE update_column also
+     * asks for the password
      */
     public const MASTER_COLUMNS = array(
         'mail_verified_sender',

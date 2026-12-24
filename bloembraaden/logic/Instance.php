@@ -106,6 +106,12 @@ class Instance extends BaseLogic
         if (false === isset($this->row->__addresses__)) {
             $this->row->__addresses__ = db()->fetchInstanceAddresses($instance_id);
         }
+        // keys are only for admins on the instance itself, scripts on another instance must not be able to read them
+        if (Setup::$instance_id !== $instance_id) {
+            foreach (DB::REDACTED_COLUMN_NAMES as $index => $column_name) {
+                if (true === isset($this->row->{$column_name})) $this->row->{$column_name} = '';
+            }
+        }
         Help::prepareAdminRowForOutput($this->row, 'instance', $this->getDomain());
     }
 
