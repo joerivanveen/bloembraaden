@@ -12,7 +12,7 @@ if (class_exists('Setup')) {
 class Setup
 {
     public static bool $INSTALL, $VERBOSE, $NOT_IN_STOCK_CAN_BE_ORDERED, $NEWRELIC_RECORDS_BACKEND = false;
-    public static int $instance_id, $DECIMAL_DIGITS, $SEARCH_CACHE_REFRESH_MINUTES, $SEARCH_CACHE_MAX_MINUTES, $FILTERED_CACHE_MAX_MINUTES, $REMEMBER_HISTORY_DAYS;
+    public static int $instance_id, $DECIMAL_DIGITS, $SEARCH_CACHE_REFRESH_MINUTES, $SEARCH_CACHE_MAX_MINUTES, $FILTERED_CACHE_MAX_MINUTES, $REMEMBER_HISTORY_DAYS, $KEEP_LOGS_DAYS;
     public static int $client_id = 0; // the client the current instance belongs to
     public static string $DECIMAL_SEPARATOR, $RADIX, $timezone, $THEDATE;
     public static string $VERSION, $UPLOADS, $INVOICE, $LOGFILE, $DBCACHE, $CDNROOT, $CDNPATH, $HASHKEY, $LOGFILE_STARTSWITH;
@@ -182,6 +182,7 @@ class Setup
         // @since 0.32.2 cached filtered pages that are not visited for this many minutes are removed
         self::$FILTERED_CACHE_MAX_MINUTES = (int)($config->filtered_cache_max_minutes ?? 1440);
         self::$REMEMBER_HISTORY_DAYS = (int)($config->remember_history_days ?? 400);
+        self::$KEEP_LOGS_DAYS = (int)($config->keep_logs_days ?? 30);
         // @since 0.32.2 background work pauses this many times the time it worked, 1 keeps it at most at 50% of a core
         self::$BACKGROUND_PAUSE_RATIO = max(0.0, (float)($config->background_pause_ratio ?? 1));
         $config = null;

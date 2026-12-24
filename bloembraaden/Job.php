@@ -1001,7 +1001,8 @@ switch ($interval) {
         }
         echo "$deleted orphaned images deleted.\n";
         // rotate logs
-        // TODO make system settings: rotate logs yes / no, email the zipped logs yes / no (no = without attachment)
+        // TODO make system setting: rotate logs yes / no
+        // NOTE the logs contain visitor data of all instances, so they stay on the server and are not mailed
         $trans->start('Rotate logs');
         $log_file = Setup::$LOGFILE;
         $log_dir = dirname($log_file);
@@ -1013,10 +1014,10 @@ switch ($interval) {
             $filename = $file_info->getFilename();
             if (str_ends_with($log_file, $filename)) continue;
             echo $filename;
-            // if it’s a zip file older than 7 days, delete it
+            // zip files are kept for a limited number of days
             if ('zip' === $file_info->getExtension()) {
                 $age = time() - $file_info->getCTime();
-                if ($age > 604800) {
+                if ($age > 86400 * Setup::$KEEP_LOGS_DAYS) {
                     echo " - delete old zip file\n";
                     unlink($file_info->getRealPath());
                 } else {
@@ -1024,9 +1025,22 @@ switch ($interval) {
                 }
                 continue;
             }
+            if (0 === $file_info->getSize()) {
+                echo " - empty\n";
+                continue;
+            }
+            // when it cannot be emptied, the same lines would be zipped again every day
+            if (false === $file_info->isWritable()) {
+                echo " - ERROR skipped, file is not writable\n";
+                continue;
+            }
             // zip the file
             $zip = new \ZipArchive();
             $zip_filename = "$filename.$now.zip";
+            if (true === file_exists("$log_dir/$zip_filename")) {
+                echo " - already zipped today\n";
+                continue;
+            }
             if (true !== $zip->open("$log_dir/$zip_filename", \ZipArchive::CREATE | \ZipArchive::OVERWRITE)) {
                 echo " - ERROR could not create zip file\n";
                 continue;
@@ -1035,7 +1049,11 @@ switch ($interval) {
                 echo " - ERROR could not add file to zip\n";
                 continue;
             }
-            $zip->close();
+            // the zip is only written now, keep the original when that fails
+            if (true !== $zip->close()) {
+                echo " - ERROR could not write zip file\n";
+                continue;
+            }
             unset($zip);
             echo " - create zip file";
             // delete our own files, truncate other files
@@ -1046,49 +1064,8 @@ switch ($interval) {
                 // truncate the file
                 file_put_contents($file_info->getRealPath(), '', LOCK_EX);
             }
-            // if < 10MB, mail the file, else, mail that this file is too big
             $filesize = filesize("$log_dir/$zip_filename");
-            echo " (size $filesize bytes)";
-            //find the super admin(s) that will receive the log files
-            $rows = $db->fetchInstanceAdmins(0);
-            $email_addresses = array();
-            foreach ($rows as $index => $row) {
-                if (false === isset($row->email)
-                    || '' === trim($email = $row->email)
-                    || false === filter_var($email, FILTER_VALIDATE_EMAIL)
-                ) continue;
-                $email_addresses[] = $email;
-            }
-            if (0 < count($email_addresses)) {
-                $row = $db->jobFetchWorkingMailSettings(Setup::$MAIL->active);
-                if (null === $row) {
-                    echo " - ERROR no mail parameters available\n";
-                    continue;
-                }
-                // todo mailgun custom domain, from email
-                $mailer = new Mailer($row->mailgun_custom_domain);
-                $text = "New archive log file '$log_dir/$zip_filename'.\n";
-                if ($filesize < 10 * 1024 * 1024) { // 10 MB
-                    $mailer->attach(
-                        $zip_filename,
-                        'application/zip',
-                        file_get_contents("$log_dir/$zip_filename")
-                    );
-                    $text .= 'Attached.';
-                    echo " - mail it\n";
-                } else {
-                    echo " - >10 MB is not mailed\n";
-                    $text .= 'Too large for e-mail, please download within 7 days.';
-                }
-                $mailer->set(array(
-                    'to' => implode(',', $email_addresses),
-                    'from' => $row->mail_verified_sender,
-                    'subject' => "Bloembraaden log: $zip_filename",
-                    'text' => $text,
-                ));
-                $mailer->send();
-                unset($row);
-            }
+            echo " (size $filesize bytes)\n";
         }
         break;
     case 'pass':
