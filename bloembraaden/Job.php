@@ -450,53 +450,47 @@ switch ($interval) {
                 // receives an array with the order object with uuid set.
                 $err = curl_error($curl);
                 $status_code = curl_getinfo($curl, CURLINFO_HTTP_CODE); //get status code
-                $success = false;
+                $error = null; // the order only gets its own error, Help has the errors of the whole job
                 unset($curl);
-                if ($err) {
+                if ($err) { // not saved with the order, so it will be tried again next run
                     Help::addError(new \Exception("MyParcel curl error: $err"));
                 } else {
                     $return_object = json_decode($result);
                     if ($status_code >= 400) {
                         if (json_last_error() === 0) {
-                            Help::addError(new \Exception('MyParcel error ' . ($return_object->message ?? var_export($return_object, true))));
+                            $error = 'MyParcel error ' . ($return_object->message ?? var_export($return_object, true));
                         } else {
-                            Help::addError(new \Exception("MyParcel status $status_code error (1): $result"));
+                            $error = "MyParcel status $status_code error (1): $result";
                         }
                     } elseif (json_last_error() !== 0) {
-                        Help::addError(new \Exception("MyParcel status $status_code error (2): $result"));
+                        $error = "MyParcel status $status_code error (2): $result";
                     } else { // success
-                        // record the response and set true + date for the export when successful
-                        try {
-                            $order_confirmed = (object)$return_object->data->orders[0];
-                        } catch (\Throwable) {
-                            Help::addError(new \Exception("MyParcel no order in response for $order_out->order_number_human: " . var_export($return_object, true)));
-                        }
-                        if (property_exists($order_confirmed, 'external_identifier')
-                            && property_exists($order_confirmed, 'uuid')
-                        ) {
-                            if ($order_out->order_number_human === $order_confirmed->external_identifier) {
-                                if (true === $db->updateColumns('_order', array(
-                                        'myparcel_exported' => true,
-                                        'myparcel_exported_success' => true,
-                                        'myparcel_exported_date' => 'NOW()',
-                                        'myparcel_exported_uuid' => Help::slugify($order_confirmed->uuid),
-                                    ), $row->order_id)) {
-                                    echo " ^ OK\n";
-                                    $success = true;
-                                }
-                            } else {
-                                Help::addError(new \Exception("MyParcel wrong identifier for $order_out->order_number_human: " . var_export($order_confirmed, true)));
-                            }
+                        $orders = $return_object->data->orders ?? null;
+                        $order_confirmed = true === is_array($orders) ? ($orders[0] ?? null) : null;
+                        if (false === is_object($order_confirmed)) {
+                            $error = "MyParcel no order in response for $order_out->order_number_human: " . var_export($return_object, true);
+                        } elseif (false === isset($order_confirmed->external_identifier, $order_confirmed->uuid)) {
+                            $error = "MyParcel no reference or uuid for $order_out->order_number_human: " . var_export($order_confirmed, true);
+                        } elseif ($order_out->order_number_human !== $order_confirmed->external_identifier) {
+                            $error = "MyParcel wrong identifier for $order_out->order_number_human: " . var_export($order_confirmed, true);
+                        } elseif (true === $db->updateColumns('_order', array( // set true + date for the export when successful
+                                'myparcel_exported' => true,
+                                'myparcel_exported_success' => true,
+                                'myparcel_exported_date' => 'NOW()',
+                                'myparcel_exported_uuid' => Help::slugify($order_confirmed->uuid),
+                            ), $row->order_id)) {
+                            echo " ^ OK\n";
                         } else {
-                            Help::addError(new \Exception("MyParcel no reference or uuid for $order_out->order_number_human: " . var_export($order_confirmed, true)));
+                            $error = "MyParcel could not save uuid for $order_out->order_number_human: " . var_export($order_confirmed->uuid, true);
                         }
                     }
-                    if (false === $success) {
+                    if (null !== $error) {
+                        Help::addError(new \Exception($error));
                         if (true === $db->updateColumns('_order', array(
                                 'myparcel_exported' => true,
                                 'myparcel_exported_error' => true,
                                 'myparcel_exported_date' => 'NOW()',
-                                'myparcel_exported_response' => json_encode(Help::getErrorMessages()),
+                                'myparcel_exported_response' => Help::escape($error), // the response may contain anything
                             ), $row->order_id)) {
                             echo " ^ FAIL\n";
                         }
