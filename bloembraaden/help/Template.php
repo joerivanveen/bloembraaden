@@ -140,6 +140,8 @@ class Template extends BaseLogic
      */
     public function loadByTemplatePointer(string $template_name, bool $admin = false): ?string
     {
+        // the name can come from a visitor, it must not be able to point to another folder
+        if (1 !== preg_match('/^[a-z0-9_]+$/D', $template_name)) return null;
         if (false === $admin) {
             $location = CORE . "presentation/html_templates/frontend/$template_name.html";
         } else {
