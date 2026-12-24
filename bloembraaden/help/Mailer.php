@@ -36,8 +36,13 @@ class Mailer extends Base
         } catch (\Exception $e) {
             $this->handleErrorAndStop($e, __('Mail configuration error.', 'peatcms'));
         }
-        if ($active_provider === 'mailgun' && false === str_contains(($custom_domain = trim($custom_domain)), '.')) {
+        // the custom domain becomes part of the url, so it must be a host name and nothing else
+        if ($active_provider === 'mailgun'
+            && (false === str_contains(($custom_domain = trim((string)$custom_domain)), '.')
+                || false === filter_var($custom_domain, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME))
+        ) {
             $this->addError(sprintf('%s is not a valid custom domain for Mailer', $custom_domain));
+            $custom_domain = ''; // mailgun will refuse the mail
         }
         // setup one curl to use for the instance of the mailer, is fastest
         $curl = curl_init();

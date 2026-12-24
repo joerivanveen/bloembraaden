@@ -49,12 +49,24 @@ class Admin extends BaseLogic
         return null !== $element && $this->isRelatedInstanceId($element->getInstanceId());
     }
 
+    /**
+     * @return bool true when the admin does not belong to an instance
+     */
+    public function isMaster(): bool
+    {
+        return 0 === $this->row->instance_id;
+    }
+
     public function canDo(string $action, string $table_name, $id, ?string $column_name = null): bool
     {
         $allowed = false;
         if ($row = db()->selectRow($table_name, $id)) {
-            if ('update_column' === $action && '_instance' === $table_name && 'domain' === $column_name
-                && 0 === $this->row->instance_id
+            if ('_instance' === $table_name && true === in_array($column_name, self::MASTER_COLUMNS, true)
+                && false === $this->isMaster()
+            ) {
+                $this->addMessage(__('Update column failed.', 'peatcms'), 'error');
+            } elseif ('update_column' === $action && '_instance' === $table_name && 'domain' === $column_name
+                && true === $this->isMaster()
                 && 0 < $row->client_id && $row->client_id === $this->row->client_id
                 && false === $row->deleted
             ) {
@@ -69,6 +81,15 @@ class Admin extends BaseLogic
         }
         return $allowed;
     }
+
+    /**
+     * Columns of _instance that only admins without an instance may update: all instances send mail through the same
+     * account, so an admin of one instance could otherwise send mail in the name of another
+     */
+    public const MASTER_COLUMNS = array(
+        'mail_verified_sender',
+        'mailgun_custom_domain',
+    );
 
     /**
      * Tables (besides all cms_ tables) that admins may update column by column

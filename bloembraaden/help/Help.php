@@ -1168,6 +1168,10 @@ class Help
                                         unset($row['instance_id']);
                                         unset($row['domain']); // you cannot use the same domain for another instance, just leave it be
                                         $row['name'] .= ' (IMPORTED)';
+                                        if (true !== self::$session->getAdmin()?->isMaster()) {
+                                            $row = array_diff_key($row, array_flip(Admin::MASTER_COLUMNS));
+                                            $logger->log('Mail sender is not imported, only a master admin can change that');
+                                        }
                                         if (true === $db->updateColumns('_instance', $row, $instance_id)) {
                                             ++$row_index;
                                             $logger->log("Updated instance $instance_id");
