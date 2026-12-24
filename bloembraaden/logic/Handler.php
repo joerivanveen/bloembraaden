@@ -1863,7 +1863,9 @@ class Handler extends BaseLogic
         if (true === ADMIN) {
             $type_name = $element_row->type_name;
             // if you get a search page from cache as admin, check if the original slug also exists to see it (can be offline etc)
-            if ('search' === $type_name && 1 === count(($terms = $this->resolver->getTerms()))
+            // (only output from cache has x_cache_timestamp, not e.g. the order overview, that is also of type search)
+            if ('search' === $type_name && true === isset($out->x_cache_timestamp)
+                && 1 === count(($terms = $this->resolver->getTerms()))
                 && null !== ($row = db()->fetchElementIdAndTypeBySlug($terms[0], true))
             ) {
                 $this->addMessage(sprintf(__('%s is replaced by a search result for visitors.', 'peatcms'), $slug), 'warn');
@@ -1876,7 +1878,6 @@ class Handler extends BaseLogic
                 goto process_out;
             }
             // @since 0.32.0 cached search pages are for visitors, admins get them fresh including offline items
-            // (only output from cache has x_cache_timestamp)
             if ('search' === $type_name && true === isset($out->x_cache_timestamp)) {
                 $element = $this->resolver->getElement();
                 $out = $element->getOutputObject();
