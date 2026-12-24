@@ -2535,7 +2535,7 @@ PEATCMS.prototype.setup_google_tracking = function (google_tracking_id) {
             gtag('config', google_tracking_id, {'send_page_view': false}); // pageview is sent on navigation_end
 
             function send_google_pageview() {
-                if (NAV.is_navigating) return;
+                if (NAV.is_navigating || false === NAV.getCurrentElement()) return;
                 if (VERBOSE) console.log('gtag: page_view', decodeURI(document.location.href));
                 gtag('event', 'page_view', {
                     page_title: document.title,
@@ -2550,6 +2550,7 @@ PEATCMS.prototype.setup_google_tracking = function (google_tracking_id) {
             script.id = 'google_gtag';
             script.src = 'https://www.googletagmanager.com/gtag/js?id=' + google_tracking_id;
             document.addEventListener('peatcms.navigation_end', send_google_pageview);
+            send_google_pageview(); // navigation_end has already passed for the first page
         } else {
             console.error(google_tracking_id + ' not recognized as a Google tracking id');
         }
