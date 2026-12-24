@@ -762,7 +762,8 @@ class DB extends Base
             array($peat_type->idColumn(), 'title', 'slug'),
             array('title' => "%$src%"),
             false,
-            40
+            40,
+            'title'
         );
         $out->element = $peat_type->typeName();
         $out->src = $src;
@@ -1136,12 +1137,13 @@ class DB extends Base
     /**
      * @param Type $peat_type
      * @param array $where
+     * @param string|null $like_column the one column to match using LIKE, must never come from a request
      * @return array
      * @since 0.x.x
      */
-    public function fetchElementRowsWhere(Type $peat_type, array $where): array
+    public function fetchElementRowsWhere(Type $peat_type, array $where, ?string $like_column = null): array
     {
-        return $this->fetchRows($peat_type->tableName(), array('*'), $where);
+        return $this->fetchRows($peat_type->tableName(), array('*'), $where, false, 1000, $like_column);
     }
 
     /**
@@ -4017,10 +4019,11 @@ class DB extends Base
      * @param array $where
      * @param bool $single true when 1 return row is expected, false to return an array with every returned row (0 or more)
      * @param int $limit
+     * @param string|null $like_column the one column in $where to match using LIKE, must never come from a request
      * @return array|\stdClass|null null when failed, row object when single = true, array with row objects otherwise
      * @since 0.0.0
      */
-    private function fetchRows(string $table_name, array $columns, array $where = array(), bool $single = false, int $limit = 1000): array|\stdClass|null
+    private function fetchRows(string $table_name, array $columns, array $where = array(), bool $single = false, int $limit = 1000, ?string $like_column = null): array|\stdClass|null
     {
         // TODO when admin chosen online must be taken into account
         // TODO use data_popvote to order desc when available
@@ -4039,7 +4042,7 @@ class DB extends Base
         }
         $columns['names'][] = "{$table_info->getIdColumn()} AS id"; // always get the id of the table, as ->id
         $columns['names'][] = "'$table_name' AS table_name"; // always return the table_name as well
-        $where = $table->formatColumnsAndData($where);
+        $where = $table->formatColumnsAndData($where, false, $like_column);
         $this->stopWhenDiscarded($where, 'fetchRows');
         // build the query
         ob_start();

@@ -121,7 +121,14 @@ class Table extends Base
         $this->info = $info;
     }
 
-    public function formatColumnsAndData(array $cols, bool $for_update = false): array
+    /**
+     * @param array $cols column_name => value
+     * @param bool $for_update
+     * @param string|null $like_column the one column to match using LIKE, must never come from a request, values are
+     *                                 matched exactly otherwise, also when they contain wildcards
+     * @return array
+     */
+    public function formatColumnsAndData(array $cols, bool $for_update = false, ?string $like_column = null): array
     {
         $return_value = array(
             'columns' => array(),
@@ -158,7 +165,7 @@ class Table extends Base
                     $return_value['discarded'][] = $column_name;
                     continue;
                 }
-                $like = false;
+                $like = ($column_name === $like_column) ? ' LIKE ' : ' = ';
                 $lower = false;
                 $return_value['columns'][] = $column_name;
                 if (in_array($col->getType(), array('boolean', 'smallint', 'integer', 'bigint'))) {
@@ -168,12 +175,6 @@ class Table extends Base
                     if (null !== $value) $value = (string)$value;
                     $return_value['values'][] = $value;
                     if (false === $for_update) {
-                        // if the value starts and / or ends with %, treat this as a LIKE statement
-                        if (true === is_string($value)
-                            && (true === str_starts_with($value, '%') || strrpos($value, '%') === strlen($value) - 1)
-                        ) {
-                            $like = true;
-                        }
                         // ci_ai is already lower, prevent the table scan here
                         if ('ci_ai' !== $column_name && 'token_hash' !== $column_name ) {
                             $column_name = "lower($column_name)";
@@ -181,7 +182,6 @@ class Table extends Base
                         }
                     }
                 }
-                $like = ($like === false) ? ' = ' : ' LIKE ';
                 $lower = ($lower === false) ? '?' : 'lower(?)';
                 $return_value['parameterized'][] = "$column_name$like$lower";
             } else {

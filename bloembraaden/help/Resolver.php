@@ -279,6 +279,7 @@ class Resolver extends BaseLogic
                             $orders = db()->fetchElementRowsWhere(
                                 new Type('order'),
                                 array('order_number' => $src),
+                                'order_number',
                             );
                             $slug = "__order__/$term";
                         } else {
