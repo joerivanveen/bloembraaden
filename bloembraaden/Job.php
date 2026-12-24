@@ -552,20 +552,20 @@ switch ($interval) {
             $stream_context = stream_context_create(array(
                 'http' => array(
                     'method' => 'GET',
+                    'follow_location' => 0, // a redirect could point to an internal service
                     'header' => "Accept: image/avif,image/webp,image/apng,image/svg+xml,image/*\r\n"
                 )
             ));
             $static_path = Setup::$CDNPATH;
             while (microtime(true) - $start_timer < 60 && ($row = $images->fetch(5))) {
                 $instance_id = $row->instance_id;
-                $static_root = $row->static_root;
                 $update_data = array();
-                if (false === file_exists("$static_path$instance_id")) mkdir("$static_path$instance_id");
-                if (false === str_ends_with($static_root, '/')) $static_root = "$static_root/";
-                if (false === preg_match('/^(https:\/\/.)[-a-zA-Z0-9@%._\+~#=]{2,256}\.[a-z]{2,6}\/$/', $static_root)) {
+                if (null === ($static_root = Help::cleanStaticRoot($row->static_root))) {
                     echo "ERROR: skipped importing $row->slug because static root is not a valid url\n";
+                    $db->updateColumns('cms_image', array('static_root' => null), $row->image_id); // do not try again
                     continue;
                 }
+                if (false === file_exists("$static_path$instance_id")) mkdir("$static_path$instance_id");
                 foreach (Image::SIZES as $size => $pixels) {
                     $save_path = "$instance_id/$size/";
                     $src_path = "src_$size";

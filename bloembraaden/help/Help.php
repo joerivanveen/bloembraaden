@@ -721,6 +721,20 @@ class Help
     }
 
     /**
+     * The server fetches images from this address, so it must not be able to point to internal services
+     *
+     * @param string|null $static_root where the images of an import are fetched from
+     * @return string|null the root with a trailing slash, null when it is not just https:// and a domain name
+     */
+    public static function cleanStaticRoot(?string $static_root): ?string
+    {
+        if (null === $static_root) return null;
+        if (false === str_ends_with($static_root, '/')) $static_root = "$static_root/";
+
+        return 1 === preg_match('~^https://([a-z0-9-]+\.)+[a-z][a-z0-9-]+/$~iD', $static_root) ? $static_root : null;
+    }
+
+    /**
      * Creates a safe lowercase slug from a UTF-8 string
      *
      * @param string $string The string you want to be converted to a slug
@@ -1181,7 +1195,7 @@ class Help
                                 $logger->log("$key: Array, no longer supported");
                             } else {
                                 if ('static_root' === $key) {
-                                    $static_root = $value;
+                                    $static_root = (string)$value;
                                 }
                                 $logger->log("$key: $value");
                             }
@@ -1228,8 +1242,8 @@ class Help
             }
         }
         // prepare images for import
-        if (null === $static_root) {
-            $logger->log('ERROR: static root missing in import file, cannot import images');
+        if (null === ($static_root = self::cleanStaticRoot($static_root))) {
+            $logger->log('ERROR: static root missing in import file or not valid, cannot import images');
         } else {
             $db->updateElementsWhere(
                 new Type('image'),
