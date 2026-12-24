@@ -3626,4 +3626,10 @@ $$
     END
 $$;
 
+-- domains are compared in lowercase
+DROP INDEX IF EXISTS "index_domain_instance";
+CREATE INDEX IF NOT EXISTS "index_domain_instance" ON "public"."_instance" USING btree (lower("domain"));
+DROP INDEX IF EXISTS "index_domain_instance_domain";
+CREATE INDEX IF NOT EXISTS "index_domain_instance_domain" ON "public"."_instance_domain" USING btree (lower("domain"));
+
 COMMIT;

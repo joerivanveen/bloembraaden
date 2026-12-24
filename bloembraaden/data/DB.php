@@ -2999,13 +2999,13 @@ class DB extends Base
     public function domainIsInUse(string $domain): bool
     {
         $statement = $this->conn->prepare('SELECT COUNT(instance_id) FROM _instance 
-            WHERE domain = :domain AND deleted = FALSE;');
+            WHERE lower(domain) = :domain AND deleted = FALSE;');
         $statement->bindValue(':domain', strtolower($domain));;
         $statement->execute();
         $count = (int)$statement->fetchColumn(0);
         if (0 === $count) {
             $statement = $this->conn->prepare('SELECT COUNT(instance_id) FROM _instance_domain 
-                WHERE domain = :domain AND deleted = FALSE;');
+                WHERE lower(domain) = :domain AND deleted = FALSE;');
             $statement->bindValue(':domain', strtolower($domain));
             $statement->execute();
             $count = (int)$statement->fetchColumn(0);
@@ -3057,7 +3057,7 @@ class DB extends Base
         // TODO setup a verification mechanism, maybe a DNS query?
         $statement = $this->conn->prepare('SELECT i.domain FROM _instance i 
             INNER JOIN _instance_domain d ON d.deleted = FALSE AND i.instance_id = d.instance_id
-            WHERE d.domain = ? AND d.deleted = false;');
+            WHERE lower(d.domain) = lower(?) AND d.deleted = false;');
         $statement->execute(array($domain));
         $rows = $statement->fetchAll(5);
         $statement = null;
