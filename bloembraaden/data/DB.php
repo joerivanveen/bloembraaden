@@ -2939,6 +2939,38 @@ class DB extends Base
         return Help::tokenHash($account);
     }
 
+    /**
+     * Maximum password reset mails per hour (which is how long a locker is valid)
+     */
+    private const PASSWORD_RESETS_PER_EMAIL = 3;
+    private const PASSWORD_RESETS_PER_IP = 10;
+
+    /**
+     * Rate limiting on password reset mails, because anyone can have them sent to any address. Counts the lockers that
+     * are still valid, so when this returns false for an email address there are links in that inbox that work.
+     *
+     * @param string $email
+     * @return bool true when a password reset may be mailed to this address (per instance), from this ip address (globally)
+     * @since 0.32.3
+     */
+    public function mayRequestPasswordReset(string $email): bool
+    {
+        $statement = $this->conn->prepare('
+            SELECT COUNT(*) FILTER (WHERE instance_id = :instance_id
+                    AND lower(information::json->>\'email_address\') = lower(:email)) AS per_email,
+                COUNT(*) FILTER (WHERE information::json->>\'ip_address\' = :ip_address) AS per_ip
+            FROM _locker WHERE valid_until > NOW();
+        ');
+        $statement->bindValue(':instance_id', Setup::$instance_id);
+        $statement->bindValue(':email', $email);
+        $statement->bindValue(':ip_address', Help::ipNetwork(Help::$session->getIpAddress()));
+        $statement->execute();
+        $row = $statement->fetch(5);
+        $statement = null;
+
+        return $row->per_email < self::PASSWORD_RESETS_PER_EMAIL && $row->per_ip < self::PASSWORD_RESETS_PER_IP;
+    }
+
     public function fetchAdmin(int $admin_id): ?\stdClass
     {
         return $this->fetchRow('_admin',

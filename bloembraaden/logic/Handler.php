@@ -728,52 +728,53 @@ class Handler extends BaseLogic
                     }
                 } elseif ('account_password_forgotten' === $action) {
                     if (true === Help::turnstileVerify($instance, $post_data)) {
-                        if (true === isset($post_data->email)
-                            && false !== filter_var(($email_address = (string)$post_data->email), FILTER_VALIDATE_EMAIL)
-                            && 255 >= strlen($email_address) // must fit in the database
+                        if (false === isset($post_data->email)
+                            || false === filter_var(($email_address = (string)$post_data->email), FILTER_VALIDATE_EMAIL)
+                            || 255 < strlen($email_address) // must fit in the database
                         ) {
-                            // keep the original for the redirect urls / messages, use escaped values in the mail
-                            $posted = clone $post_data;
-                            $post_data = $this->resolver->escape($post_data);
-                            // the slug and subject are supplied by the form, make sure they are harmless
-                            if ('' === ($slug = Help::slugify((string)($posted->slug ?? '')))) $slug = 'account';
-                            $subject = str_replace(array("\r", "\n", "\t"), ' ', strip_tags((string)($posted->subject ?? '')));
-                            $subject = mb_substr(trim($subject), 0, 127);
-                            if ('' === $subject) $subject = "Mailed by {$instance->getDomain()}";
-                            $post_data->check_string = db()->putInLocker(0,
-                                (object)array('email_address' => $email_address));
-                            // locker is put in the properties for the request, NOTE does not work as querystring, only this proprietary format
-                            $post_data->confirm_link = sprintf('%s/%s/locker:%s',
-                                $instance->getDomain(true),
-                                $slug,
-                                $post_data->check_string);
-                            $post_data->instance_name = $instance->getName();
+                            $this->addMessage(__('E-mail is required.', 'peatcms'), 'warn');
+                        } elseif (false === db()->mayRequestPasswordReset($email_address)) {
+                            $this->addMessage(__('Too many requests, please check your inbox or try again later.', 'peatcms'), 'warn');
+                            $out = array('success' => false);
+                        } else {
+                            // the slug is supplied by the form, make sure it is harmless
+                            if ('' === ($slug = Help::slugify((string)($post_data->slug ?? '')))) $slug = 'account';
+                            $check_string = db()->putInLocker(0, (object)array(
+                                'email_address' => $email_address,
+                                'ip_address' => Help::ipNetwork(Help::$session->getIpAddress()), // for mayRequestPasswordReset()
+                            ));
+                            // anyone can have this mail sent to any address, so never put other posted values in it
+                            $mail_data = (object)array(
+                                'email' => Help::escape($email_address),
+                                'check_string' => $check_string,
+                                // locker is put in the properties for the request, NOTE does not work as querystring, only this proprietary format
+                                'confirm_link' => sprintf('%s/%s/locker:%s', $instance->getDomain(true), $slug, $check_string),
+                                'instance_name' => $instance->getName(),
+                            );
                             /* this largely duplicate code must be in a helper function or something... */
                             // only use the template when it exists by that exact name (getMailTemplate falls back to the first one)
                             // and it is a password reset template (contains the confirm_link), so no other mails can be sent this way
-                            if (true === isset($posted->template)
-                                && ($template_row = db()->getMailTemplate((string)$posted->template))
-                                && strtolower($template_row->name) === strtolower((string)$posted->template)
+                            if (true === isset($post_data->template)
+                                && ($template_row = db()->getMailTemplate((string)$post_data->template))
+                                && strtolower($template_row->name) === strtolower((string)$post_data->template)
                                 && true === str_contains((string)$template_row->html, '{{confirm_link')
                             ) {
                                 $temp = new Template($template_row);
-                                $body = $temp->renderObject($post_data);
+                                $body = $temp->renderObject($mail_data);
                             }
                             if (false === isset($body) || '' === $body) {
-                                $body = "Click link or paste in your browser to reset your account password: <$post_data->confirm_link>";
+                                $body = "Click link or paste in your browser to reset your account password: <$mail_data->confirm_link>";
                             }
                             $mail = new Mailer($instance->getSetting('mailgun_custom_domain'));
                             $mail->set(array(
                                 'to' => $email_address,
                                 'from' => $instance->getSetting('mail_verified_sender'),
-                                'subject' => $subject,
+                                'subject' => sprintf(__('Reset your password for %s', 'peatcms'), $instance->getName()),
                                 'text' => Help::html_to_text($body),
                                 'html' => $body,
                             ));
                             $out = $mail->send();
-                            $out = $this->after_posting($out, $posted);
-                        } else {
-                            $this->addMessage(__('E-mail is required.', 'peatcms'), 'warn');
+                            $out = $this->after_posting($out, $post_data);
                         }
                     } else {
                         $out = true;
