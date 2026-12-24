@@ -2854,8 +2854,9 @@ class DB extends Base
     private const LOGIN_ATTEMPTS_USER_PER_HOUR = 20;
     /**
      * Maximum failed login attempts per account (from any ip address), against distributed guessing
+     * NOTE keep this well above the limits per ip address, or else one visitor can lock the owner out
      */
-    private const LOGIN_ATTEMPTS_PER_ACCOUNT_PER_HOUR = 10;
+    private const LOGIN_ATTEMPTS_PER_ACCOUNT_PER_HOUR = 50;
 
     /**
      * Rate limiting on login attempts, per ip address (ipv6 per /64) separately for admins and users,
