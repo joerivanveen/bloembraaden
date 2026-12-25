@@ -1584,6 +1584,11 @@ class Handler extends BaseLogic
                                     // save the normalized value
                                     $update_arr['domain'] = $value;
                                 }
+                            } elseif ('deleted' === $posted_column_name && '_instance_domain' === $posted_table_name
+                                && 0 === (int)$posted_value // false, 0 and "0" are all valid
+                                && true === db()->domainIsInUse(db()->selectRow('_instance_domain', $posted_id)->domain)
+                            ) {
+                                $update_arr = array(); // do not restore a domain that is in use (by another instance) now
                             } elseif ($posted_table_name === '_instance'
                                 && true === in_array($posted_column_name, Admin::MASTER_COLUMNS, true)
                                 && (false === isset($post_data->password_challenge)
