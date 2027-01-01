@@ -22,8 +22,7 @@ class User extends BaseLogic
 
     public function checkPassword(string $password): bool
     {
-        $hashed = hash_hmac('sha256', $password, Setup::$HASHKEY, false);
-        return password_verify($hashed, $this->row->password_hash);
+        return Help::passwordVerify(false, $this->row, $password);
     }
 
     /**

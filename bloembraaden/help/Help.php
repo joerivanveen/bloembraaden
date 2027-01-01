@@ -686,6 +686,31 @@ class Help
     }
 
     /**
+     * Checks the password of somebody who is already logged in, to confirm a change. Failed attempts are limited
+     * together with those of the login, or else a stolen session could be used to guess the password
+     *
+     * @param bool $as_admin
+     * @param \stdClass $row the row of the admin or user, with email and password_hash
+     * @param string $password
+     * @return bool
+     * @since 0.32.3
+     */
+    public static function passwordVerify(bool $as_admin, \stdClass $row, string $password): bool
+    {
+        if (false === db()->mayLogin($as_admin, $row->email)) {
+            self::addMessage(__('Too many login attempts, please try again later.', 'peatcms'), 'warn');
+
+            return false;
+        }
+        if (true === password_verify(hash_hmac('sha256', $password, Setup::$HASHKEY, false), $row->password_hash)) {
+            return true;
+        }
+        db()->registerFailedLogin($as_admin, $row->email);
+
+        return false;
+    }
+
+    /**
      * Argon2id parameters (RFC 9106 second recommended option, 64 MiB, 3 passes), existing hashes contain their own
      * parameters so they keep verifying, and are upgraded on the next successful login (see passwordNeedsRehash)
      * NOTE when changing these, also regenerate Session::DUMMY_HASH with the same parameters
