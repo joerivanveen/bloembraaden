@@ -7,6 +7,7 @@ class Search extends BaseElement
     protected bool $admin = false;
     protected int $result_count = 0;
     public const MIN_TERM_LENGTH = 3;
+    private const MAX_FILTER_FILES = 2000; // per instance, see getRelevantPropertyValuesAndPrices()
 
     public function __construct(?\stdClass $row = null)
     {
@@ -233,8 +234,12 @@ class Search extends BaseElement
         $return_arr['property_values'] = db()->fetchAllPossiblePropertyValues($variant_ids);
         // and get the prices
         $return_arr['prices'] = db()->fetchAllPricesAsInts($variant_ids);
-        // cache the values as a file
-        if (false === $admin) file_put_contents($filename, serialize($return_arr), LOCK_EX); // overwrites by default
+        // cache the values as a file, the path comes from the visitor so limit the number of files
+        if (false === $admin
+            && (true === $rewrite || self::MAX_FILTER_FILES > count(scandir($containing_folder) ?: array()))
+        ) {
+            file_put_contents($filename, serialize($return_arr), LOCK_EX); // overwrites by default
+        }
 
         return $return_arr;
     }
