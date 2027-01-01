@@ -170,7 +170,7 @@ class Mollie extends PaymentServiceProvider implements PaymentServiceProviderInt
 
     public function updatePaymentStatus(\stdClass $payload): bool
     {
-        if (true === isset($payload->id)) {
+        if (true === is_string($payload->id ?? null) && 1 === preg_match('/^[\w-]+$/D', $payload->id)) { // is used in a url
             $payment_id = $payload->id;
             // get the status of this payment id from mollie https://docs.mollie.com/reference/v2/payments-api/get-payment
             if (($result = $this->getPaymentByPaymentId($payment_id))) {
@@ -213,7 +213,7 @@ class Mollie extends PaymentServiceProvider implements PaymentServiceProviderInt
                 $this->addError(sprintf('%s->updatePaymentStatus could not get payment status.', 'Mollie'));
             }
         } else {
-            $this->addError(sprintf('%s->updatePaymentStatus missing id in payload.', 'Mollie'));
+            $this->addError(sprintf('%s->updatePaymentStatus missing or invalid id in payload.', 'Mollie'));
         }
 
         return true; // recommended by Mollie to always return status 200 ok if you processed the webhook
