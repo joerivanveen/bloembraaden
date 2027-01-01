@@ -1869,10 +1869,10 @@ class DB extends Base
                         $value = (bool)$value;
                         break;
                     case 'billing_address_country_iso2':
-                        $value = substr("{$value}NL", 0, 2);
+                        $value = mb_substr("{$value}NL", 0, 2);
                         break;
                     case 'billing_address_country_iso3':
-                        $value = substr("{$value}NLD", 0, 3);
+                        $value = mb_substr("{$value}NLD", 0, 3);
                         break;
                     default:
                         $value = Help::fitEscaped((string)$value, 127);
@@ -3880,7 +3880,7 @@ class DB extends Base
             // make it a safe slug (no special characters)
             $slug = Help::slugify($slug);
         }
-        $slug = substr($slug, 0, 127);
+        $slug = mb_strcut($slug, 0, 127);
         $instance_id = Setup::$instance_id;
         if (false === Help::obtainLock("clearSlug-$instance_id")) {
             $this->handleErrorAndStop("Could not obtain lock to clear slug $slug for instance $instance_id.", 'Operation is locked.');

@@ -1713,7 +1713,7 @@ class Handler extends BaseLogic
                                 $post_data = array();
                                 $post_data['content_type'] = finfo_file($file_info, $temp_file);
                                 // a column that is not editable, but maybe you can search for it, prevent truncate errors for this
-                                $post_data['filename_original'] = substr($x_file_name, 0, 127);
+                                $post_data['filename_original'] = mb_substr($x_file_name, 0, 127);
                                 // prepare a default element based on the uploaded file that will be created when a new element is needed
                                 $default_type = 'file';
                                 if (true === str_starts_with($post_data['content_type'], 'image')) $default_type = 'image';

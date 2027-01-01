@@ -230,7 +230,7 @@ class Parser extends Base
                     $sig = '';
                 } else {
                     // no closing bracket: setting the pointer to $end + 1 (= 0) would restart the parsing from the beginning, loop
-                    $this->addMessage('Unclosed image tag found near: ' . substr($text, max(0, $pointer - 10), 20), 'warn');
+                    $this->addMessage('Unclosed image tag found near: ' . mb_strcut($text, max(0, $pointer - 10), 20), 'warn');
                 }
             } elseif ('a' === $tag) {
                 $pointer = $this->pointer;
@@ -293,7 +293,7 @@ class Parser extends Base
                             $this->addMessage(sprintf(
                                 __('Incorrect link format at %1$s near %2$s.', 'peatcms'),
                                 $pointer,
-                                substr($text, $pointer - 5, 20)
+                                mb_strcut($text, max(0, $pointer - 5), 20)
                             ), 'warn');
                         }
                         $pointer += strlen("[$link_id]"); // go to the end of the whole tag construction
@@ -329,7 +329,7 @@ class Parser extends Base
                                 $this->addMessage(sprintf(
                                     __('Incorrect link format at %1$s near %2$s.', 'peatcms'),
                                     $pointer,
-                                    substr($text, $pointer - 5, 20)
+                                    mb_strcut($text, max(0, $pointer - 5), 20)
                                 ), 'warn');
                                 $end = $next_EOL; // skip it
                             } else {
@@ -357,14 +357,14 @@ class Parser extends Base
                             $this->addMessage(sprintf(
                                 __('Incorrect link format at %1$s near %2$s.', 'peatcms'),
                                 $pointer,
-                                substr($text, $pointer - 10, 20)
+                                mb_strcut($text, max(0, $pointer - 10), 20)
                             ), 'warn');
                         }
                     } else {
                         $this->addMessage(sprintf(
                             __('Incorrect link format at %1$s near %2$s.', 'peatcms'),
                             $pointer,
-                            substr($text, $pointer - 10, 20)
+                            mb_strcut($text, max(0, $pointer - 10), 20)
                         ), 'warn');
                     }
                 }

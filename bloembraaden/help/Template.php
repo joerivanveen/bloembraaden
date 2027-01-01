@@ -880,7 +880,7 @@ class Template extends BaseLogic
                 $end = strpos($html, '}}', $end + 2);
             }
             if (false === $end) {
-                $search = substr($html, $start, 20);
+                $search = mb_strcut($html, $start, 20);
                 $this->addHint("tag error: $search...");
                 $html = str_replace($search, '<span class="error">tag_error</span>', $html);
             }

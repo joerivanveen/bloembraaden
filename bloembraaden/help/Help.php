@@ -780,8 +780,8 @@ class Help
         $string = str_replace(' ', '-', $string);
         // lose consecutive hyphens
         $string = preg_replace('|-+|', '-', $string);
-        // cannot be longer than 127 characters
-        $string = substr($string, 0, 127);
+        // cannot be longer than 127 bytes (is used in filenames), never cut a multibyte character in half
+        $string = mb_strcut($string, 0, 127);
         // trim neatly
         $string = trim($string, '-');
         // return lowercase

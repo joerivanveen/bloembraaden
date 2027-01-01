@@ -266,7 +266,7 @@ class Table extends Base
                 }
                 return true;
             }
-        } elseif (strlen((string)$value) > $col->getLength()) {
+        } elseif (mb_strlen((string)$value) > $col->getLength()) { // characters, like the database
             $this->addValidationError($col_name, var_export($value, true), 'would be truncated');
 
             return false;
