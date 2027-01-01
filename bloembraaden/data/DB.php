@@ -2746,11 +2746,18 @@ class DB extends Base
 
     public function deleteSessionsForUser(int $user_id, int $own_session_id): int
     {
-        return $this->deleteRowWhereAndReturnAffected(
-            '_session',
-            array('user_id' => $user_id),
-            array('session_id' => $own_session_id) // do not remove your own session
-        );
+        // NOTE in one query, because there is no limit to the number of sessions, and none may be skipped
+        $statement = $this->conn->prepare('
+            UPDATE _session SET deleted = TRUE, date_updated = NOW()
+            WHERE user_id = :user_id AND session_id <> :session_id AND deleted = FALSE;
+        ');
+        $statement->bindValue(':user_id', $user_id);
+        $statement->bindValue(':session_id', $own_session_id); // do not remove your own session
+        $statement->execute();
+        $row_count = $statement->rowCount();
+        $statement = null;
+
+        return $row_count;
     }
 
     public function fetchAdminSessions(int $admin_id): array
