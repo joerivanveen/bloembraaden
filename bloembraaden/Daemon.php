@@ -130,7 +130,7 @@ class Daemon
                     echo "Update $row->instance_id default-src to $src.\n";
                     $total_count++;
                 }
-                if ($row->homepage_slug !== ($slug = $db->fetchPageSlug($row->homepage_id))) {
+                if ($row->homepage_slug !== ($slug = $db->fetchPageSlug($row->homepage_id, $row->instance_id))) {
                     $db->updateInstance($row->instance_id, array('homepage_slug' => $slug));
                     echo "Update $row->instance_id slug to $slug.\n";
                     $total_count++;
