@@ -677,13 +677,13 @@ switch ($interval) {
             Setup::loadInstanceSettingsFor($row->instance_id);
             if (null === ($serie = $db->fetchElementRow(new Type('serie'), $row->serie_id))) {
                 echo "Error: serie $row->serie_id not found.\n";
-                // TODO 0.33.0: if there is an error, it will loop forever?
+                // remove it from the products, the variants will follow below
                 if (($affected = count($db->updateElementsWhere(
-                    new Type('variant'),
+                    new Type('product'),
                     array('serie_id' => 0),
                     array('serie_id' => $row->serie_id, 'instance_id' => $row->instance_id))))
                 ) {
-                    echo "Removed serie for $affected variants.\n";
+                    echo "Removed serie for $affected products.\n";
                 }
                 continue;
             }
