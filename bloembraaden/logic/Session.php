@@ -6,6 +6,8 @@ namespace Bloembraaden;
 
 class Session extends BaseLogic
 {
+    /** NOTE browsers only accept the __Host- prefix from the host itself, so other subdomains can not set this cookie */
+    private const COOKIE_NAME = '__Host-BLOEMBRAADEN';
     private int $session_id;
     private ?string $token, $user_agent, $ip_address;
     private Instance $instance;
@@ -392,13 +394,18 @@ class Session extends BaseLogic
 
     private function getSessionCookie(): ?string
     {
-        return $_COOKIE['BLOEMBRAADEN'] ?? null;
+        if (true === isset($_COOKIE[self::COOKIE_NAME])) return $_COOKIE[self::COOKIE_NAME];
+        // @since 0.32.3 take over sessions from the old cookie, it is replaced when load() prolongs the session
+        // TODO remove this after the date, old cookies are valid for 7 days after the release
+        if (date('Y-m-d') < '2027-02-15') return $_COOKIE['BLOEMBRAADEN'] ?? null;
+
+        return null;
     }
 
     private function setSessionCookie(string $value): bool
     {
         // returns false when there's already been output, true when it successfully runs
-        return setCookie('BLOEMBRAADEN', $value, array(
+        return setCookie(self::COOKIE_NAME, $value, array(
             'expires' => time() + 604800, // 7 days, maximum allowed by OWASP
             'path' => '/',
             'domain' => '',
