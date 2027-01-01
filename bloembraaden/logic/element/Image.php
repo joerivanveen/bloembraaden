@@ -88,9 +88,8 @@ class Image extends BaseElement
         $image_info = getimagesize($path);
         $width = $image_info[0];
         $height = $image_info[1];
-        $bits = $image_info['bits'];
-        $channels = $image_info['channels'] ?? 3;
-        $memory_needed = $width * $height * $bits * $channels * 1.5;
+        // NOTE an opened image takes the same memory whatever the bits and channels in the file are, plus room for the copies
+        $memory_needed = $width * $height * 36;
         $memory_limit = (int)Help::getMemorySize(ini_get('memory_limit') ?: '128M');
         if (-1 === $memory_limit) {
             $logger->log('Memory is unlimited, probably not intentionally.');
