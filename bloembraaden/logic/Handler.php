@@ -484,6 +484,11 @@ class Handler extends BaseLogic
                             }
                         }
                     }
+                    // some texts take the parser very long, so limit the length
+                    if (true === $valid && 5000 < mb_strlen(Help::unescape($post_data->content))) {
+                        $this->addMessage(sprintf(__('Please use no more than %s characters.', 'peatcms'), 5000), 'warn');
+                        $valid = false;
+                    }
                     if (true === $valid) {
                         $session =& Help::$session; // point to this session
                         $peat_type = new Type('comment');
