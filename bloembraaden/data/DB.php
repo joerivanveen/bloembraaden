@@ -1749,14 +1749,24 @@ class DB extends Base
             $quantity_total = 0; // @since 0.7.6. also count the quantity, maybe there are only empty rows, you can’t order those
             $vat_categories = $this->getVatCategoriesByIdWithDefaultIn0($instance_id);
             //$order_rows = $this->fetchShoppingListRows($shoppinglist_id); (already in if-clause)
+            // NOTE prices and availability are deliberately not checked again here: that happens when the list is shown
+            // (Shoppinglist::completeRowForOutput), and the customer pays the price they have seen
             foreach ($order_rows as $index => $row) {
+                $row = $order_rows[$index] = clone $row; // the shoppinglist saves its own rows when they change
                 $quantity = $row->quantity;
                 if (0 > $quantity) $this->handleErrorAndStop(sprintf('DB->placeOrder: quantity %s for item %s is not valid.', $quantity, $row->variant_id), __('Negative quantities are not allowed.', 'peatcms'));
                 if (0 === $quantity) {
                     unset($order_rows[$index]);
                     continue;
                 }
-                $variant_row = $this->fetchElementRow(new Type('variant'), $row->variant_id);
+                if (null === ($variant_row = $this->fetchElementRow(new Type('variant'), $row->variant_id))) { // deleted
+                    $shoppinglist->removeVariantById($row->variant_id);
+                    $this->addMessage(sprintf(
+                        __('An item in %s is no longer available and has been removed.', 'peatcms'),
+                        $shoppinglist->getName()), 'warn');
+
+                    return null;
+                }
                 $vat_row = $vat_categories[$variant_row->vat_category_id] ?? $vat_categories[0] ?? 0;
                 $vat_percentage = Help::asFloat($vat_row->percentage);
                 // remember the highest vat for the shipping costs

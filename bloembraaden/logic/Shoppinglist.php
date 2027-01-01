@@ -262,6 +262,11 @@ class Shoppinglist extends BaseLogic
         $this->row = $output_object;
     }
 
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
     /**
      * @return array
      * @since 0.7.9
