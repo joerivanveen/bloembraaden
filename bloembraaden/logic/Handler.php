@@ -692,6 +692,8 @@ class Handler extends BaseLogic
                             $password = (string)$post_data->pass;
                             if (12 > strlen($password)) {
                                 $this->addMessage(__('Password must be at least 12 characters long.', 'peatcms'), 'warn');
+                            } elseif (false === db()->mayLogin(false, $email_address)) { // or else anyone can try a list of addresses
+                                $this->addMessage(__('Too many login attempts, please try again later.', 'peatcms'), 'warn');
                             } elseif (null !== ($user_id = db()->insertUserAccount(
                                     $email_address,
                                     Help::passwordHash($password))
@@ -722,6 +724,7 @@ class Handler extends BaseLogic
                                     );
                                 }
                             } else {
+                                db()->registerFailedLogin(false, $email_address);
                                 $this->addMessage(__('Account could not be created.', 'peatcms'), 'note');
                                 $this->addMessage(__('If you want to add this order to an existing account, please contact us.', 'peatcms'), 'note');
                             }
