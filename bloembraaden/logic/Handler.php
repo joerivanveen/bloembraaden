@@ -877,10 +877,11 @@ class Handler extends BaseLogic
                     }
                 } elseif ('account_delete_sessions' === $action) {
                     if ((null !== ($user = Help::$session->getUser()))) {
-                        $out['success'] = 0 < db()->deleteSessionsForUser(
+                        $out['deleted'] = db()->deleteSessionsForUser(
                                 $user->getId(),
                                 Help::$session->getId()
                             );
+                        $out['success'] = true;
                         $out['__user__'] = Help::$session->getUser()->getOutput();
                     }
                 } elseif ('validate_vat' === $action) {
