@@ -361,6 +361,11 @@ class Handler extends BaseLogic
                     $this->addMessage(sprintf(__('File not found: %s.', 'peatcms'), basename($filename)));
                 }
             }
+        } elseif (true === in_array($action, array('process_file', 'admin_import_export_instance'), true)
+            && 'same-origin' !== ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '')
+        ) { // these use EventSource, which cannot send the csrf token, so let the browser tell where the request comes from
+            (new SseLogger())->log(sprintf(__('%s check failed, please refresh browser.', 'peatcms'), 'CSRF'));
+            die(); // after an sse logger you cannot provide any more content
         } elseif ('process_file' === $action) {
             $props = $this->resolver->getProperties();
             $sse = new SseLogger();
