@@ -168,7 +168,8 @@ class Parser extends Base
         // don't process any tags within <pre> or <code>
         if ('pre' === ($open_tag = $this->getOpenTag()) || 'code' === $open_tag) {
             if ('BLANK_LINE' !== $tag && $tag !== $open_tag) {
-                $this->pointer++;
+                // with ol the pointer was set back to the start of the line, skip the whole signature or it will be found again
+                $this->pointer += ('ol' === $tag) ? strlen($cmd['signature']) : 1;
 
                 return '';
             }
@@ -299,9 +300,11 @@ class Parser extends Base
                         $pointer += strlen("[$link_id]"); // go to the end of the whole tag construction
                         $this->pointer = $pointer;
                         $sig = '';
-                    } elseif (null !== ($positions = $this->nextPartOfCommandOnSameLine($text, ($tag_sig = ']['), $pointer))) {
+                    } elseif (null !== ($positions = $this->nextPartOfCommandOnSameLine($text, ($tag_sig = ']['), $pointer))
+                        && -1 !== ($closing_position = $this->nextPartOfCommand($text, ']', $positions[0] + 1))
+                    ) {
                         $tag_sig_position = $positions[0];
-                        if (($closing_position = $this->nextPartOfCommand($text, ']', $tag_sig_position + 1))
+                        if ($closing_position
                             === ($starting_position = $tag_sig_position + strlen($tag_sig))
                         ) {
                             $link_id = substr($text, $pointer + 1, $tag_sig_position - $pointer - 1);
@@ -322,7 +325,7 @@ class Parser extends Base
                         $pointer++;
                         $end = $this->nextPartOfCommand($text, ')', $tag_sig_end);
                         // TODO check how many is duplicate from ->getLinkById()...
-                        if ($end < $next_EOL) {
+                        if (-1 !== $end && $end < $next_EOL) {
                             //echo $this->flush();
                             $href = trim(substr($text, $tag_sig_end, $end - $tag_sig_end));
                             if (strlen($href) === 0) {
@@ -412,7 +415,7 @@ class Parser extends Base
             } elseif ('div' === $tag) {
                 echo $this->flush();
                 echo $this->closeTags(true);
-                $next_EOL = strpos($text, "\n", $this->pointer);
+                $next_EOL = strpos($text, "\n", $this->pointer) ?: $this->len; // a sub text does not end with "\n"
                 if (3 > $next_EOL - $this->pointer) { // no classes
                     echo $this->openTag('div');
                 } else {
@@ -434,7 +437,7 @@ class Parser extends Base
                 if ('tr' === $this->getOpenTag()) {
                     echo $this->closeTag();
                 }
-                $next_EOL = strpos($text, "\n", $this->pointer);
+                $next_EOL = strpos($text, "\n", $this->pointer) ?: $this->len; // a sub text does not end with "\n"
                 // if this is the '| --- row do nothing
                 if (strpos($text, '| ---', $this->pointer) === $this->pointer) {
                     $this->pointer = $next_EOL + 1;
@@ -442,7 +445,7 @@ class Parser extends Base
                 } else {
                     echo $this->openTag('tr');
                     // check if | --- is the next row, then we need a table header
-                    if (false !== $next_EOL && strpos($text, '| ---', $this->pointer) === $next_EOL + 1) {
+                    if (strpos($text, '| ---', $this->pointer) === $next_EOL + 1) {
                         echo $this->openTag('th');
                     } else {
                         echo $this->openTag('td');
@@ -458,8 +461,8 @@ class Parser extends Base
                     echo '"';
                 }
                 echo '>';
-                // with HR forget about the rest of this row (note there is always "\n" at the end of $text)
-                $this->pointer = strpos($text, "\n", $this->pointer + 1);
+                // with HR forget about the rest of this row (a sub text does not end with "\n")
+                $this->pointer = strpos($text, "\n", $this->pointer + 1) ?: $this->len;
                 $sig = ''; // set signature to 0 chars to have the pointer remain at the set position
             } elseif ($tag === 'blockquote') {
                 if ($tag !== $this->getOpenTag()) {
@@ -767,7 +770,7 @@ class Parser extends Base
         if (null === $positions) {
             if (in_array($tag, array('h1', 'h2', 'h3', 'h4', 'h5', 'h6'))) {
                 // auto-generate id from header text
-                $next_EOL = strpos($text, "\n", $this->pointer);
+                $next_EOL = strpos($text, "\n", $this->pointer) ?: $this->len; // a sub text does not end with "\n"
                 $content = trim(substr($text, $this->pointer, $next_EOL - $this->pointer));
                 $id = 'header-' . Help::slugify($content);
                 $plop($id);
