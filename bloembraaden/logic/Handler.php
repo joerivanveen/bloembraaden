@@ -1536,6 +1536,8 @@ class Handler extends BaseLogic
                                 ) {
                                     Help::addMessage(__('Password challenge failed.', 'peatcms'), 'error');
                                     $update_arr = array(); // do not update without current password
+                                } else { // emails are always lowercase, like in insertAdmin and insertUserAccount, or login will not find them
+                                    $update_arr = array('email' => mb_strtolower($posted_value));
                                 }
                             }
                             // for admin and user, any change must invalidate all sessions
