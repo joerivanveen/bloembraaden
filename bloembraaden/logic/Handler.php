@@ -2311,7 +2311,7 @@ class Handler extends BaseLogic
                 return null;
             }
             if (($instance_id = db()->insertInstance(
-                'example.com',
+                'new-' . Help::randomString(8) . '.example.com', // must be unique, or a new instance blocks the next one
                 __('New instance', 'peatcms'),
                 //Help::$session->getAdmin()->getClient()->getOutput()->client_id
                 $admin->getClient()->getId()

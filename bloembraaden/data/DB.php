@@ -3538,7 +3538,6 @@ class DB extends Base
     public function insertInstance(string $domain, string $name, int $client_id): ?int
     {
         if ($this->rowExists('_instance', array('domain' => $domain))) {
-            // TODO this goes wrong with multiple clients
             if ($this->rowExists('_instance', array('domain' => $domain, 'deleted' => false))) {
                 $this->addMessage(__(sprintf('Domain %s already taken.', $domain), 'peatcms'));
             } elseif ($arr = $this->updateRowsWhereAndReturnKeys('_instance',
