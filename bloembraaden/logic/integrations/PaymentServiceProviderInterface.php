@@ -19,12 +19,6 @@ interface PaymentServiceProviderInterface
     public function getFields(): \stdClass;
 
     /**
-     * @return bool whether the ‘live’ flag has been set for this psp
-     * @since 0.6.16
-     */
-    public function isLive(): bool;
-
-    /**
      * startup a payment transaction, return unique id to track this payment, or null on failure
      * @param Order $order
      * @param Instance $instance

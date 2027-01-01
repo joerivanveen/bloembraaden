@@ -60,15 +60,6 @@ class PaymentServiceProvider extends BaseLogic
         return $this->cache_fields;
     }
 
-    /**
-     * @return bool whether the ‘live’ flag has been set for this psp
-     * @since 0.6.16
-     */
-    public function isLive(): bool
-    {
-        return $this->row->live_flag ?? false;
-    }
-
     protected function logPaymentStatus(\stdClass $payload): int
     {
         return (int)db()->insertRowAndReturnKey('_payment_status_update', array(

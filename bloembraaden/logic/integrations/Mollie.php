@@ -194,6 +194,7 @@ class Mollie extends PaymentServiceProvider implements PaymentServiceProviderInt
                             $order_update_array = array_merge($order_update_array, array(
                                 'payment_confirmed_bool' => true,
                                 'payment_confirmed_date' => 'NOW()',
+                                'payment_live_flag' => 'live' === ($result->mode ?? null), // false when paid in test mode
                             ));
                         }
                     }
