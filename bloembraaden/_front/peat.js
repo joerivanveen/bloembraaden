@@ -2759,7 +2759,7 @@ PEATCMS.prototype.render = function (element, callback) { // don't rely on eleme
                     while ((new_node = new_nodes[node_walker])) {
                         if (!new_node.getAttribute) {
                             if (new_node.nodeName === '#text') { // don't bother copying comments, but copy plain text nodes
-                                child_node.insertAdjacentHTML('afterend', new_node.textContent);
+                                child_node.insertAdjacentText('afterend', new_node.textContent);
                             }
                             new_node.parentNode.removeChild(new_node);
                             node_walker--;
@@ -2794,7 +2794,7 @@ PEATCMS.prototype.render = function (element, callback) { // don't rely on eleme
                     while ((new_node = new_nodes[node_walker])) {
                         if (!new_node.getAttribute) {
                             if (new_node.nodeName === '#text') { // don't bother copying comments, but copy plain text nodes
-                                child_node.insertAdjacentHTML('afterend', new_node.textContent);
+                                child_node.insertAdjacentText('afterend', new_node.textContent);
                             }
                             new_node.parentNode.removeChild(new_node);
                             node_walker--;
@@ -2822,7 +2822,7 @@ PEATCMS.prototype.render = function (element, callback) { // don't rely on eleme
             if ((new_node = new_nodes[i])) {
                 if (!new_node.getAttribute) {
                     if (new_node.nodeName === '#text') { // also set the text, don't bother copying comments
-                        document.body.insertAdjacentHTML('afterbegin', new_node.textContent);
+                        document.body.insertAdjacentText('afterbegin', new_node.textContent);
                     }
                     continue;
                 }
