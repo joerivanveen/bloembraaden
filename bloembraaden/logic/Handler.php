@@ -334,7 +334,7 @@ class Handler extends BaseLogic
                             $this->addMessage(sprintf(__('%1$s order rows added to %2$s.', 'peatcms'), $count, $shoppinglist_name));
                         }
                         if (true === isset($properties['redirect_uri'])) {
-                            $out = array('redirect_uri' => $properties['redirect_uri'][0]);
+                            $out = array('redirect_uri' => '/' . Help::slugify($properties['redirect_uri'][0]));
                         } else {
                             $out = array('redirect_uri' => "/__shoppinglist__/$shoppinglist_name");
                         }
